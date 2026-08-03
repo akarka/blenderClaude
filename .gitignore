@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+
+# Büyük 3B binary'ler — git'e uygun değil (gerekirse Git LFS ile ayrıca)
+models/
+*.glb
+*.blend
+*.blend1
+
+# Üretilen çıktılar (render/video/cephe export'ları)
+export/
+
+# Editör / OS artıkları
+Thumbs.db
+desktop.ini
+*~
+

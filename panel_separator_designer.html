@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niş Ayraç Tasarımcısı</title>
+<style>
+  html,body{margin:0; height:100%}
+  :root{
+    --paper:#F4F1E9; --ink:#221F1A; --muted:#6E675B; --line:#D8D0C0;
+    --field:#FBF9F4; --field-line:#CFC6B4;
+    --panel:#C08A57; --panel-edge:#8A5E34;
+    --vsep:#2C6E76; --hsep:#B5642F; --accent:#2C6E76;
+    --warn:#C0392B; --good:#3E7A4E;
+    --grid:rgba(140,120,90,.13);
+    --shadow:0 1px 2px rgba(40,30,15,.10), 0 6px 20px rgba(40,30,15,.06);
+    --mono:ui-monospace,"Cascadia Code","SF Mono",Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --paper:#1B1917; --ink:#ECE6DA; --muted:#9C9384; --line:#38332C;
+      --field:#232019; --field-line:#3D372E;
+      --panel:#8A5E34; --panel-edge:#C99A63;
+      --vsep:#4FB3BF; --hsep:#E08A4E; --accent:#4FB3BF;
+      --warn:#E5705F; --good:#6FBF83;
+      --grid:rgba(230,210,170,.07);
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#1B1917; --ink:#ECE6DA; --muted:#9C9384; --line:#38332C;
+    --field:#232019; --field-line:#3D372E;
+    --panel:#8A5E34; --panel-edge:#C99A63;
+    --vsep:#4FB3BF; --hsep:#E08A4E; --accent:#4FB3BF;
+    --warn:#E5705F; --good:#6FBF83;
+    --grid:rgba(230,210,170,.07);
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  }
+  :root[data-theme="light"]{
+    --paper:#F4F1E9; --ink:#221F1A; --muted:#6E675B; --line:#D8D0C0;
+    --field:#FBF9F4; --field-line:#CFC6B4;
+    --panel:#C08A57; --panel-edge:#8A5E34;
+    --vsep:#2C6E76; --hsep:#B5642F; --accent:#2C6E76;
+    --warn:#C0392B; --good:#3E7A4E;
+    --grid:rgba(140,120,90,.13);
+    --shadow:0 1px 2px rgba(40,30,15,.10), 0 6px 20px rgba(40,30,15,.06);
+  }
+
+  *{box-sizing:border-box}
+  .app{
+    font-family:var(--sans); color:var(--ink); background:var(--paper);
+    min-height:100%; padding:24px; max-width:1280px; margin:0 auto;
+    -webkit-font-smoothing:antialiased;
+  }
+  .head{display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:20px}
+  .head h1{font-size:22px; font-weight:650; letter-spacing:-.01em; margin:0}
+  .head p{margin:4px 0 0; color:var(--muted); font-size:13px; max-width:60ch; line-height:1.5}
+  .head p b{color:var(--ink); font-weight:600}
+  .kv{font-family:var(--mono); font-size:12px; color:var(--muted); text-align:right; line-height:1.7}
+  .kv b{color:var(--ink); font-weight:600}
+
+  .toolbar{
+    display:flex; flex-wrap:wrap; gap:14px 18px; align-items:flex-end;
+    background:var(--field); border:1px solid var(--field-line); border-radius:12px;
+    padding:14px 16px; margin-bottom:18px; box-shadow:var(--shadow);
+  }
+  .fld{display:flex; flex-direction:column; gap:5px}
+  .fld label{font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600}
+  .fld input[type=number]{
+    width:92px; font-family:var(--mono); font-size:14px; color:var(--ink);
+    background:var(--paper); border:1px solid var(--field-line); border-radius:8px; padding:7px 9px;
+    font-variant-numeric:tabular-nums;
+  }
+  .chk{display:flex; align-items:center; gap:7px; font-size:13px; color:var(--ink); cursor:pointer; user-select:none; padding-bottom:8px}
+  .chk input{width:16px; height:16px; accent-color:var(--accent)}
+  .spacer{flex:1 1 auto}
+  .btn{
+    font-family:var(--sans); font-size:13px; font-weight:550; cursor:pointer;
+    border-radius:9px; padding:9px 13px; border:1px solid transparent; color:#fff; background:var(--accent);
+    display:inline-flex; align-items:center; gap:7px; transition:filter .12s ease, transform .04s ease;
+  }
+  .btn:hover{filter:brightness(1.06)} .btn:active{transform:translateY(1px)}
+  .btn.v{background:var(--vsep)} .btn.h{background:var(--hsep)}
+  .btn.ghost{background:transparent; color:var(--ink); border-color:var(--field-line)}
+  .btn.ghost:hover{background:var(--field)}
+  .btn .g{font-family:var(--mono); font-weight:700; font-size:15px; line-height:1}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  .layout{display:grid; grid-template-columns:1fr 312px; gap:18px; align-items:start}
+  @media (max-width:900px){ .layout{grid-template-columns:1fr} }
+
+  .board{
+    background:var(--field); border:1px solid var(--field-line); border-radius:12px;
+    padding:26px 30px 40px; box-shadow:var(--shadow); overflow-x:auto;
+  }
+  .stagewrap{position:relative; margin:6px auto 0; width:max-content}
+  .stage{
+    position:relative; background:var(--paper);
+    border:1.5px solid var(--muted);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.02);
+    cursor:crosshair; touch-action:none;
+  }
+  .panel{position:absolute; background:color-mix(in srgb, var(--panel) 82%, transparent); border:1px solid var(--panel-edge)}
+  .sep{position:absolute; touch-action:none}
+  .sep.v{cursor:ew-resize; background:var(--vsep)}
+  .sep.h{cursor:ns-resize; background:var(--hsep)}
+  .sep.sel{outline:2px solid var(--ink); outline-offset:1px; z-index:6}
+  /* move + trim handles (children of stage) */
+  .grip{position:absolute; width:15px; height:15px; border-radius:50%;
+    background:var(--paper); border:2.5px solid currentColor; transform:translate(-50%,-50%);
+    cursor:move; z-index:8; touch-action:none}
+  .grip.v{color:var(--vsep)} .grip.h{color:var(--hsep)}
+  .hnd{position:absolute; width:12px; height:12px; border-radius:3px;
+    background:var(--paper); border:2.5px solid currentColor; transform:translate(-50%,-50%);
+    z-index:8; touch-action:none}
+  .hnd.v{color:var(--vsep); cursor:ns-resize}
+  .hnd.h{color:var(--hsep); cursor:ew-resize}
+  .glabel{
+    position:absolute; font-family:var(--mono); font-size:11px; font-variant-numeric:tabular-nums;
+    color:var(--ink); background:color-mix(in srgb,var(--paper) 88%, transparent);
+    padding:1px 5px; border-radius:5px; transform:translate(-50%,-50%); white-space:nowrap; pointer-events:none;
+    border:1px solid var(--field-line); z-index:7;
+  }
+  .glabel.warn{color:#fff; background:var(--warn); border-color:var(--warn)}
+  .snapline{position:absolute; background:var(--good); opacity:.8; z-index:5; pointer-events:none}
+  .dimEdge{position:absolute; font-family:var(--mono); font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums}
+
+  .side{display:flex; flex-direction:column; gap:14px}
+  .card{background:var(--field); border:1px solid var(--field-line); border-radius:12px; padding:14px; box-shadow:var(--shadow); transition:box-shadow .14s ease, border-color .14s ease}
+  .card.cardv.hi{border-color:var(--vsep); box-shadow:0 0 0 2px color-mix(in srgb,var(--vsep) 45%, transparent), var(--shadow)}
+  .card.cardh.hi{border-color:var(--hsep); box-shadow:0 0 0 2px color-mix(in srgb,var(--hsep) 45%, transparent), var(--shadow)}
+  .card h3{margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:650; display:flex; justify-content:space-between; align-items:center}
+  .tag{font-family:var(--mono); font-size:11px; padding:1px 6px; border-radius:5px; color:#fff}
+  .tag.v{background:var(--vsep)} .tag.h{background:var(--hsep)}
+  .rows{display:flex; flex-direction:column; gap:6px}
+  .row{display:flex; align-items:center; gap:6px; padding:3px; border-radius:7px; cursor:pointer; transition:background .12s ease, box-shadow .12s ease}
+  .row.sel{cursor:default}
+  .row.selv{background:color-mix(in srgb,var(--vsep) 13%, transparent); box-shadow:inset 0 0 0 1.5px var(--vsep)}
+  .row.selh{background:color-mix(in srgb,var(--hsep) 13%, transparent); box-shadow:inset 0 0 0 1.5px var(--hsep)}
+  .row .idx{font-family:var(--mono); font-size:11px; color:var(--muted); width:16px; flex:none}
+  .row .ig{display:flex; flex-direction:column; gap:2px}
+  .row .ig small{font-size:8.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
+  .row input{width:100%; font-family:var(--mono); font-size:12px; color:var(--ink); background:var(--paper); border:1px solid var(--field-line); border-radius:6px; padding:5px 6px; font-variant-numeric:tabular-nums}
+  .row .pos input{font-weight:650}
+  .row .pos{width:50px; flex:none} .row .e{width:44px; flex:none} .row .d{width:46px; flex:none}
+  .row .d input{border-color:var(--accent); color:var(--accent); font-weight:600}
+  .row .del{border:none; background:transparent; color:var(--muted); cursor:pointer; font-size:16px; line-height:1; padding:2px 4px; border-radius:5px; margin-left:auto}
+  .row .del:hover{color:var(--warn); background:color-mix(in srgb,var(--warn) 14%, transparent)}
+  .empty{color:var(--muted); font-size:12px; font-style:italic; padding:2px}
+
+  .summary{display:flex; flex-direction:column; gap:7px; font-size:12.5px}
+  .sline{display:flex; justify-content:space-between; gap:10px; align-items:baseline}
+  .sline .lab{color:var(--muted)}
+  .sline .val{font-family:var(--mono); font-variant-numeric:tabular-nums; color:var(--ink)}
+  .chips{display:flex; flex-wrap:wrap; gap:5px; margin-top:2px}
+  .chip{font-family:var(--mono); font-size:11px; padding:2px 7px; border-radius:6px; background:var(--paper); border:1px solid var(--field-line); font-variant-numeric:tabular-nums}
+  .chip.warn{color:#fff; background:var(--warn); border-color:var(--warn)}
+  .note{font-size:11.5px; color:var(--muted); line-height:1.5; margin-top:2px}
+  .note b{color:var(--warn)}
+
+  .export{margin-top:18px}
+  .export .bar{display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap}
+  .export h3{margin:0; font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:650}
+  textarea{
+    width:100%; min-height:160px; resize:vertical; font-family:var(--mono); font-size:12px; line-height:1.5;
+    color:var(--ink); background:var(--field); border:1px solid var(--field-line); border-radius:10px; padding:12px;
+  }
+  .toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0;
+    background:var(--ink); color:var(--paper); font-size:13px; padding:9px 16px; border-radius:9px; box-shadow:var(--shadow);
+    transition:opacity .2s ease, transform .2s ease; pointer-events:none}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="head">
+    <div>
+      <h1>Niş Ayraç Tasarımcısı</h1>
+      <p>Nişin cephesine ayraç koy. Ortadaki yuvarlak tutamaç ayracı <b>kaydırır</b>; uçlardaki kare tutamaçlar ucu <b>trim/extend</b> eder (karşı ayraçlara ve çerçeveye snap). Export'la JSON'u al, Blender'a aktar.</p>
+    </div>
+    <div class="kv" id="kv"></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="fld"><label>Niş Genişlik (mm)</label><input type="number" id="W" value="3100" step="10" min="200"></div>
+    <div class="fld"><label>Niş Yükseklik (mm)</label><input type="number" id="H" value="2400" step="10" min="200"></div>
+    <div class="fld"><label>Derinlik — varsayılan (mm)</label><input type="number" id="depth" value="300" step="5" min="50"></div>
+    <div class="fld"><label>Panel Kalınlık (mm)</label><input type="number" id="thk" value="18" step="1" min="6"></div>
+    <label class="chk"><input type="checkbox" id="outer" checked> Dış çerçeve panel</label>
+    <div class="spacer"></div>
+    <button class="btn v" id="addV"><span class="g">|</span> Dikey ayraç</button>
+    <button class="btn h" id="addH"><span class="g">—</span> Yatay ayraç</button>
+    <button class="btn ghost" id="reset">Sıfırla</button>
+  </div>
+
+  <div class="layout">
+    <div class="board">
+      <div class="stagewrap" id="stagewrap">
+        <div class="stage" id="stage"></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card cardv" id="cardV">
+        <h3>Dikey ayraçlar <span class="tag v" id="vcount">0</span></h3>
+        <div class="rows" id="vlist"></div>
+      </div>
+      <div class="card cardh" id="cardH">
+        <h3>Yatay ayraçlar <span class="tag h" id="hcount">0</span></h3>
+        <div class="rows" id="hlist"></div>
+      </div>
+      <div class="card">
+        <h3>Ölçüm özeti</h3>
+        <div class="summary" id="summary"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="export">
+    <div class="bar">
+      <h3>Export (Blender'a ver)</h3>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn ghost" id="copy">Kopyala</button>
+      <button class="btn" id="download">JSON indir</button>
+    </div>
+    <textarea id="json" readonly spellcheck="false"></textarea>
+
+    <div class="bar" style="margin-top:16px">
+      <h3>Import (kaydı geri yükle)</h3>
+      <div class="spacer" style="flex:1"></div>
+      <label class="btn ghost" for="importFile">JSON dosyası yükle</label>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <button class="btn ghost" id="importText">Yapıştırılanı içe aktar</button>
+    </div>
+    <textarea id="importArea" spellcheck="false" placeholder="panel_layout.json içeriğini buraya yapıştır, sonra 'Yapıştırılanı içe aktar'a bas."></textarea>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var MAXSPAN = 800; // deflection warning (mm)
+  var $ = function(id){ return document.getElementById(id); };
+  var stage = $("stage"), wrap = $("stagewrap");
+
+  // separators carry position (along main axis) + extents (along perpendicular axis)
+  //   vertical:   {x, z0, z1}   z0<z1  (from bottom)
+  //   horizontal: {z, x0, x1}   x0<x1  (from left)
+  var S = {
+    W:3100, H:2400, depth:300, thk:18, outer:true,
+    verticals:[ {x:1033, z0:18, z1:2382, d:300}, {x:2067, z0:18, z1:2382, d:300} ],
+    horizontals:[ {z:500, x0:18, x1:3082, d:300}, {z:1500, x0:18, x1:3082, d:300} ]
+  };
+  var sel = null;      // reference to a separator object
+  var drag = null;     // {obj, axis:'v'|'h', mode:'move'|'a'|'b'}
+  var snapAt = null;   // {axis, mm} for visual snapline
+
+  function inner(){
+    var t=S.thk;
+    return { xlo:S.outer?t:0, xhi:S.outer?S.W-t:S.W, zlo:S.outer?t:0, zhi:S.outer?S.H-t:S.H };
+  }
+  function clamp(v,lo,hi){ return Math.min(hi, Math.max(lo, v)); }
+
+  function scale(){
+    var availW = Math.max(260, wrap.parentElement.clientWidth - 60);
+    return Math.min(900/S.W, 560/S.H, availW/S.W);
+  }
+
+  // snap targets along an axis (mm)
+  function zTargets(){ var a=[0,S.thk,S.H-S.thk,S.H]; S.horizontals.forEach(function(h){a.push(h.z);}); return a; }
+  function xTargets(){ var a=[0,S.thk,S.W-S.thk,S.W]; S.verticals.forEach(function(v){a.push(v.x);}); return a; }
+  function snap(val, targets, tol){
+    var best=val, bd=tol, hit=null;
+    targets.forEach(function(tp){ var d=Math.abs(tp-val); if(d<=bd){ bd=d; best=tp; hit=tp; } });
+    return {v:Math.round(best), hit:hit};
+  }
+
+  // unsupported span of a shelf = largest gap between its supports
+  // supports = its own two ends + every vertical crossing it whose z-extent covers the shelf
+  function shelfSpan(h){
+    var sup=[h.x0, h.x1];
+    S.verticals.forEach(function(v){
+      if(v.x>h.x0+0.5 && v.x<h.x1-0.5 && v.z0<=h.z && v.z1>=h.z) sup.push(v.x);
+    });
+    sup.sort(function(a,b){return a-b;});
+    var mx=0; for(var i=1;i<sup.length;i++) mx=Math.max(mx, sup[i]-sup[i-1]);
+    return Math.round(mx);
+  }
+
+  function render(){
+    var s=scale(), pxW=S.W*s, pxH=S.H*s, t=S.thk, ib=inner();
+    stage.style.width=pxW+"px"; stage.style.height=pxH+"px";
+    var g=Math.max(8,100*s);
+    stage.style.backgroundImage="linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px)";
+    stage.style.backgroundSize=g+"px "+g+"px";
+    stage.innerHTML="";
+
+    // outer frame
+    if(S.outer){
+      box(0,t,0,S.H); box(S.W-t,S.W,0,S.H); box(t,S.W-t,0,t); box(t,S.W-t,S.H-t,S.H);
+    }
+    // separators + handles
+    S.verticals.forEach(function(v){ drawSep('v',v); });
+    S.horizontals.forEach(function(h){ drawSep('h',h); });
+
+    // length labels
+    S.verticals.forEach(function(v){
+      lab(v.x*s+16, (S.H-(v.z0+v.z1)/2)*s, (v.z1-v.z0)+"", false);
+    });
+    S.horizontals.forEach(function(h){
+      var sp=shelfSpan(h);
+      lab(((h.x0+h.x1)/2)*s, (S.H-h.z)*s-15, (h.x1-h.x0)+"", sp>MAXSPAN);
+    });
+
+    // snapline
+    if(snapAt){
+      var sl=document.createElement("div"); sl.className="snapline";
+      if(snapAt.axis==='z'){ sl.style.left="0"; sl.style.top=((S.H-snapAt.mm)*s)+"px"; sl.style.width=pxW+"px"; sl.style.height="1.5px"; }
+      else{ sl.style.top="0"; sl.style.left=(snapAt.mm*s)+"px"; sl.style.height=pxH+"px"; sl.style.width="1.5px"; }
+      stage.appendChild(sl);
+    }
+
+    edge((pxW/2)-18, pxH+10, S.W+" mm");
+    edge(-54, pxH/2, S.H+" mm");
+
+    renderLists(); renderSummary(); renderJSON();
+    $("kv").innerHTML="niş <b>"+S.W+"×"+S.H+"</b> mm · derinlik <b>"+S.depth+"</b> · kalınlık <b>"+t+"</b>";
+
+    function box(x0,x1,z0,z1){
+      var d=document.createElement("div"); d.className="panel";
+      d.style.left=(x0*s)+"px"; d.style.top=((S.H-z1)*s)+"px";
+      d.style.width=((x1-x0)*s)+"px"; d.style.height=((z1-z0)*s)+"px";
+      stage.appendChild(d);
+    }
+    function drawSep(axis,o){
+      var d=document.createElement("div");
+      d.className="sep "+axis+(o===sel?" sel":"");
+      var cx,cy,ea,eb;
+      if(axis==='v'){
+        d.style.left=((o.x-t/2)*s)+"px"; d.style.top=((S.H-o.z1)*s)+"px";
+        d.style.width=(t*s)+"px"; d.style.height=((o.z1-o.z0)*s)+"px";
+        cx=o.x*s; cy=(S.H-(o.z0+o.z1)/2)*s; ea=[o.x*s,(S.H-o.z0)*s]; eb=[o.x*s,(S.H-o.z1)*s];
+      }else{
+        d.style.left=(o.x0*s)+"px"; d.style.top=((S.H-o.z-t/2)*s)+"px";
+        d.style.width=((o.x1-o.x0)*s)+"px"; d.style.height=(t*s)+"px";
+        cx=((o.x0+o.x1)/2)*s; cy=(S.H-o.z)*s; ea=[o.x0*s,(S.H-o.z)*s]; eb=[o.x1*s,(S.H-o.z)*s];
+      }
+      d.addEventListener("pointerdown", function(ev){ startDrag(ev,axis,o,'move'); });
+      stage.appendChild(d);
+      handle('grip '+axis, cx, cy, function(ev){ startDrag(ev,axis,o,'move'); });
+      handle('hnd '+axis, ea[0], ea[1], function(ev){ startDrag(ev,axis,o,'a'); });
+      handle('hnd '+axis, eb[0], eb[1], function(ev){ startDrag(ev,axis,o,'b'); });
+    }
+    function handle(cls,x,y,fn){
+      var h=document.createElement("div"); h.className=cls;
+      h.style.left=x+"px"; h.style.top=y+"px";
+      h.addEventListener("pointerdown", fn);
+      stage.appendChild(h);
+    }
+    function lab(x,y,txt,warn){
+      var d=document.createElement("div"); d.className="glabel"+(warn?" warn":"");
+      d.style.left=x+"px"; d.style.top=y+"px"; d.textContent=txt; stage.appendChild(d);
+    }
+    function edge(x,y,txt){
+      var d=document.createElement("div"); d.className="dimEdge";
+      d.style.left=x+"px"; d.style.top=y+"px"; d.textContent=txt; stage.appendChild(d);
+    }
+  }
+
+  function startDrag(ev,axis,o,mode){
+    ev.preventDefault(); ev.stopPropagation();
+    sel=o; drag={obj:o,axis:axis,mode:mode};
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    render();
+  }
+  function onMove(ev){
+    if(!drag) return;
+    var s=scale(), r=stage.getBoundingClientRect();
+    var mmx=(ev.clientX-r.left)/s, mmz=S.H-(ev.clientY-r.top)/s;
+    var o=drag.obj, tol=10/s; snapAt=null;
+    if(drag.axis==='v'){
+      if(drag.mode==='move'){ o.x=Math.round(clamp(mmx, S.thk/2, S.W-S.thk/2)); }
+      else{
+        var sn=snap(mmz, zTargets(), tol);
+        if(drag.mode==='a'){ o.z0=clamp(sn.v, 0, o.z1-5); if(sn.hit!==null&&o.z0===sn.v) snapAt={axis:'z',mm:sn.v}; }
+        else{ o.z1=clamp(sn.v, o.z0+5, S.H); if(sn.hit!==null&&o.z1===sn.v) snapAt={axis:'z',mm:sn.v}; }
+      }
+    }else{
+      if(drag.mode==='move'){ o.z=Math.round(clamp(mmz, S.thk/2, S.H-S.thk/2)); }
+      else{
+        var sx=snap(mmx, xTargets(), tol);
+        if(drag.mode==='a'){ o.x0=clamp(sx.v, 0, o.x1-5); if(sx.hit!==null&&o.x0===sx.v) snapAt={axis:'x',mm:sx.v}; }
+        else{ o.x1=clamp(sx.v, o.x0+5, S.W); if(sx.hit!==null&&o.x1===sx.v) snapAt={axis:'x',mm:sx.v}; }
+      }
+    }
+    render();
+  }
+  function onUp(){
+    drag=null; snapAt=null;
+    S.verticals.sort(function(a,b){return a.x-b.x;});
+    S.horizontals.sort(function(a,b){return a.z-b.z;});
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    render();
+  }
+
+  // add at middle of largest gap along main axis
+  $("addV").addEventListener("click", function(){
+    var ib=inner(), xs=S.verticals.map(function(v){return v.x;}).sort(function(a,b){return a-b;});
+    var pos=midLargest([0].concat(xs).concat([S.W]));
+    var o={x:Math.round(pos), z0:ib.zlo, z1:ib.zhi, d:S.depth}; S.verticals.push(o); sel=o; onUp();
+  });
+  $("addH").addEventListener("click", function(){
+    var ib=inner(), zs=S.horizontals.map(function(h){return h.z;}).sort(function(a,b){return a-b;});
+    var pos=midLargest([0].concat(zs).concat([S.H]));
+    var o={z:Math.round(pos), x0:ib.xlo, x1:ib.xhi, d:S.depth}; S.horizontals.push(o); sel=o; onUp();
+  });
+  function midLargest(pts){
+    var bi=0,bw=-1; for(var i=1;i<pts.length;i++){ var w=pts[i]-pts[i-1]; if(w>bw){bw=w;bi=i;} }
+    return (pts[bi]+pts[bi-1])/2;
+  }
+
+  function renderLists(){
+    var vl=$("vlist"), hl=$("hlist");
+    $("vcount").textContent=S.verticals.length; $("hcount").textContent=S.horizontals.length;
+    vl.innerHTML=""; hl.innerHTML="";
+    if(!S.verticals.length) vl.innerHTML='<div class="empty">Henüz dikey ayraç yok</div>';
+    if(!S.horizontals.length) hl.innerHTML='<div class="empty">Henüz yatay ayraç yok</div>';
+    S.verticals.forEach(function(o,i){ vl.appendChild(rowV(o,i)); });
+    S.horizontals.forEach(function(o,i){ hl.appendChild(rowH(o,i)); });
+    // highlight the card whose axis is currently selected
+    var selV = sel && S.verticals.indexOf(sel)>=0;
+    var selH = sel && S.horizontals.indexOf(sel)>=0;
+    $("cardV").classList.toggle("hi", !!selV);
+    $("cardH").classList.toggle("hi", !!selH);
+  }
+  // select a separator without rebuilding focused inputs
+  function pickRow(row, o){
+    row.addEventListener("pointerdown", function(ev){
+      var tg=ev.target.tagName;
+      if(tg==="INPUT"||tg==="BUTTON") return; // let inputs/delete work normally
+      sel=o; render();
+    });
+  }
+  function numIn(val,cls,title,fn){
+    var w=document.createElement("div"); w.className=cls;
+    var inp=document.createElement("input"); inp.type="number"; inp.value=Math.round(val); inp.step=5; inp.title=title;
+    inp.addEventListener("change", function(){ fn(parseInt(inp.value,10)||0); });
+    w.appendChild(inp); return w;
+  }
+  function delBtn(fn){ var b=document.createElement("button"); b.className="del"; b.innerHTML="&times;"; b.title="Sil"; b.addEventListener("click",fn); return b; }
+  function rowV(o,i){
+    var row=document.createElement("div"); row.className="row"+(o===sel?" sel selv":"");
+    var idx=document.createElement("span"); idx.className="idx"; idx.textContent=(i+1);
+    row.appendChild(idx);
+    row.appendChild(numIn(o.x,"pos","x — soldan (mm)",function(v){ o.x=clamp(v,0,S.W); commit(o); }));
+    row.appendChild(numIn(o.z0,"e","alt uç z (mm)",function(v){ o.z0=clamp(v,0,o.z1-5); commit(o); }));
+    row.appendChild(numIn(o.z1,"e","üst uç z (mm)",function(v){ o.z1=clamp(v,o.z0+5,S.H); commit(o); }));
+    row.appendChild(numIn(o.d,"d","derinlik (mm)",function(v){ o.d=clamp(v,10,2000); commit(o); }));
+    row.appendChild(delBtn(function(){ S.verticals.splice(i,1); sel=null; render(); }));
+    pickRow(row,o);
+    return row;
+  }
+  function rowH(o,i){
+    var row=document.createElement("div"); row.className="row"+(o===sel?" sel selh":"");
+    var idx=document.createElement("span"); idx.className="idx"; idx.textContent=(i+1);
+    row.appendChild(idx);
+    row.appendChild(numIn(o.z,"pos","z — alttan (mm)",function(v){ o.z=clamp(v,0,S.H); commit(o); }));
+    row.appendChild(numIn(o.x0,"e","sol uç x (mm)",function(v){ o.x0=clamp(v,0,o.x1-5); commit(o); }));
+    row.appendChild(numIn(o.x1,"e","sağ uç x (mm)",function(v){ o.x1=clamp(v,o.x0+5,S.W); commit(o); }));
+    row.appendChild(numIn(o.d,"d","derinlik (mm)",function(v){ o.d=clamp(v,10,2000); commit(o); }));
+    row.appendChild(delBtn(function(){ S.horizontals.splice(i,1); sel=null; render(); }));
+    pickRow(row,o);
+    return row;
+  }
+  function commit(o){ sel=o; onUp(); }
+
+  function renderSummary(){
+    var box=$("summary");
+    var html="";
+    html+='<div class="sline"><span class="lab">Raf serbest açıklıkları</span><span class="val">'+S.horizontals.length+' raf</span></div>';
+    if(S.horizontals.length){
+      html+='<div class="chips">'+S.horizontals.map(function(h){var sp=shelfSpan(h);return '<span class="chip'+(sp>MAXSPAN?' warn':'')+'">'+sp+'</span>';}).join("")+'</div>';
+    }
+    html+='<div class="sline" style="margin-top:6px"><span class="lab">Dikey ayraç boyları</span><span class="val">'+S.verticals.length+' adet</span></div>';
+    if(S.verticals.length){
+      html+='<div class="chips">'+S.verticals.map(function(v){return '<span class="chip">'+(v.z1-v.z0)+'</span>';}).join("")+'</div>';
+    }
+    var over=S.horizontals.filter(function(h){return shelfSpan(h)>MAXSPAN;}).length;
+    if(over>0) html+='<div class="note"><b>'+over+' rafın desteklenmeyen açıklığı '+MAXSPAN+' mm üstünde</b> — dikey ayraç ekleyip rafın altına denk getir ya da rafı trimle.</div>';
+    else html+='<div class="note">Desteklenmeyen açıklıklar '+MAXSPAN+' mm sınırının altında. ✓</div>';
+    box.innerHTML=html;
+  }
+
+  function payload(){
+    var mkV=function(v){ return {x:v.x, z0:v.z0, z1:v.z1, depth:v.d, length:v.z1-v.z0}; };
+    var mkH=function(h){ return {z:h.z, x0:h.x0, x1:h.x1, depth:h.d, length:h.x1-h.x0, max_unsupported_span:shelfSpan(h)}; };
+    return {
+      type:"panel_layout", version:2, units:"mm",
+      niche:{ W:S.W, H:S.H },
+      params:{ depth:S.depth, thickness:S.thk, outer_frame:S.outer },
+      verticals:S.verticals.map(mkV),
+      horizontals:S.horizontals.map(mkH)
+    };
+  }
+  function renderJSON(){ $("json").value=JSON.stringify(payload(),null,2); }
+
+  function bindNum(id,key){
+    $(id).addEventListener("change", function(){
+      S[key]=Math.round(parseFloat($(id).value)||0);
+      S.verticals.forEach(function(v){ v.x=clamp(v.x,0,S.W); v.z0=clamp(v.z0,0,S.H); v.z1=clamp(v.z1,v.z0+5,S.H); });
+      S.horizontals.forEach(function(h){ h.z=clamp(h.z,0,S.H); h.x0=clamp(h.x0,0,S.W); h.x1=clamp(h.x1,h.x0+5,S.W); });
+      render();
+    });
+  }
+  bindNum("W","W"); bindNum("H","H"); bindNum("depth","depth"); bindNum("thk","thk");
+  $("outer").addEventListener("change", function(){ S.outer=$("outer").checked; render(); });
+  $("reset").addEventListener("click", function(){ S.verticals=[]; S.horizontals=[]; sel=null; render(); });
+
+  $("copy").addEventListener("click", function(){
+    var ta=$("json"); ta.select();
+    navigator.clipboard.writeText(ta.value).then(function(){toast("JSON kopyalandı");},function(){document.execCommand("copy");toast("JSON kopyalandı");});
+  });
+  $("download").addEventListener("click", function(){
+    var b=new Blob([$("json").value],{type:"application/json"}); var a=document.createElement("a");
+    a.href=URL.createObjectURL(b); a.download="panel_layout.json"; a.click(); URL.revokeObjectURL(a.href); toast("panel_layout.json indirildi");
+  });
+  var tmr; function toast(m){ var t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(tmr); tmr=setTimeout(function(){t.classList.remove("show");},1800); }
+
+  // ---- import (v2 uç ölçüleri + eski v1 verticals_mm/horizontals_mm) ----
+  function loadState(data){
+    var d;
+    try{ d = (typeof data==="string") ? JSON.parse(data) : data; }
+    catch(e){ toast("Geçersiz JSON: "+e.message); return; }
+    if(!d || typeof d!=="object"){ toast("Geçersiz JSON"); return; }
+    if(d.niche){ if(+d.niche.W) S.W=+d.niche.W; if(+d.niche.H) S.H=+d.niche.H; }
+    if(d.params){
+      if(+d.params.depth) S.depth=+d.params.depth;
+      if(+d.params.thickness) S.thk=+d.params.thickness;
+      if("outer_frame" in d.params) S.outer=!!d.params.outer_frame;
+    }
+    var ib=inner();
+    var vs = d.verticals || d.verticals_mm || [];
+    S.verticals = vs.map(function(v){
+      return (typeof v==="number") ? {x:v, z0:ib.zlo, z1:ib.zhi, d:S.depth}
+                                   : {x:+v.x, z0:+v.z0, z1:+v.z1, d:(v.depth!=null?+v.depth:S.depth)};
+    });
+    var hs = d.horizontals || d.horizontals_mm || [];
+    S.horizontals = hs.map(function(h){
+      return (typeof h==="number") ? {z:h, x0:ib.xlo, x1:ib.xhi, d:S.depth}
+                                   : {z:+h.z, x0:+h.x0, x1:+h.x1, d:(h.depth!=null?+h.depth:S.depth)};
+    });
+    // sınırlara sıkıştır
+    S.verticals.forEach(function(v){ v.x=clamp(v.x,0,S.W); v.z0=clamp(v.z0,0,S.H); v.z1=clamp(v.z1,v.z0+5,S.H); });
+    S.horizontals.forEach(function(h){ h.z=clamp(h.z,0,S.H); h.x0=clamp(h.x0,0,S.W); h.x1=clamp(h.x1,h.x0+5,S.W); });
+    S.verticals.sort(function(a,b){return a.x-b.x;});
+    S.horizontals.sort(function(a,b){return a.z-b.z;});
+    // input'lara yansıt
+    $("W").value=S.W; $("H").value=S.H; $("depth").value=S.depth; $("thk").value=S.thk; $("outer").checked=S.outer;
+    sel=null; render();
+    toast("İçe aktarıldı: "+S.verticals.length+" dikey, "+S.horizontals.length+" yatay");
+  }
+  $("importText").addEventListener("click", function(){
+    var v=$("importArea").value.trim();
+    if(!v){ toast("Önce JSON yapıştır"); return; }
+    loadState(v);
+  });
+  $("importFile").addEventListener("change", function(e){
+    var f=e.target.files && e.target.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){ $("importArea").value=r.result; loadState(r.result); };
+    r.onerror=function(){ toast("Dosya okunamadı"); };
+    r.readAsText(f);
+    e.target.value="";
+  });
+
+  window.addEventListener("resize", render);
+  render();
+})();
+</script>
+</body>
+</html>
