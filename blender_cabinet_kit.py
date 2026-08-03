@@ -99,6 +99,28 @@ def _box(coll, mat, name, x0, x1, y0, y1, z0, z1):
     coll.objects.link(ob)
     return ob
 
+def back_range(D, depth, into_wall=False):
+    """TEK derinlik konvansiyonu — Y aralığı hesabı için buradan başka yerde
+    elle `D - x` / `D + x` yazma. Her yeni parça (ayna, kapı, arkalık, ...)
+    bunu çağırır; işaret hatası (duvarın içine taşma, Target_Space ile
+    çakışma) tek bir yerde önlenmiş olur.
+
+    varsayılan (into_wall=False): parça arkaya yaslı, İÇERİ (öne, -Y) doğru
+      genişler → (D-depth, D). Diğer tüm iç parçalarla aynı taraf; asla
+      Target_Space'in duvarına (Y=D..D+wall_t) taşmaz.
+    into_wall=True: gerçekten duvarın/dışarının içine taşması gereken nadir
+      durum (örn. niş dışına taşan bir sınır işareti) için — (D, D+depth)."""
+    return (D - depth, D) if not into_wall else (D, D + depth)
+
+
+def front_range(depth, into_corridor=True):
+    """`back_range`'in ön yüz karşılığı: Y=0 = montaj cephesi (koridor tarafı).
+    into_corridor=True (varsayılan, örn. kapı): cepheden koridora taşan overlay
+      → (-depth, 0). into_corridor=False: cephenin GERİSİNDE (dolabın kendi iç
+      hacminde, Y=0..depth) — nadiren gerekir, çoğu iç parça zaten back_range kullanır."""
+    return (-depth, 0.0) if into_corridor else (0.0, depth)
+
+
 def _dims_mm(o):
     """Objenin kenarlarını [kalınlık, derinlik, uzunluk] (artan) mm olarak döndür."""
     d = o.dimensions
@@ -184,6 +206,66 @@ def load_layout(path=None):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
+
+def compartments(L=None):
+    """Layout'tan GERÇEKTEN kapalı bölmeleri türet (kapı/panel monte etmeden önce
+    buraya bak — dikeyin z0/z1'ine bakmadan sadece x0/x1 kesişen yatayları toplamak
+    yanıltıcıdır: bir dikey belli bir yükseklikte bitiyorsa üstü açık kalır, kapalı
+    bir kutu değildir).
+
+    Bir bölme şu şartla "kapalı" sayılır: iki komşu dikey arasında, ikisi de o
+    z-bandını (z0..z1) fiilen kapsıyorsa. Dikey kısa kalıyorsa (örn. z1=1746 iken
+    üstteki bant z=2000'e çıkıyorsa) o bant o kolonda AÇIK sayılır ve atlanır —
+    onun yerine üstteki daha geniş, dikeysiz bölge (varsa) ayrı bir bölme olarak
+    raporlanır.
+
+    Döner: [{"x0","x1","z0","z1","w","h","left_full","right_full"}, ...]
+    `left_full`/`right_full`: o kenarı sınırlayan dikey var mı (yoksa niş duvarı/açık kenar)."""
+    L = L or load_layout()
+    W = float(L["niche"]["W"]); H = float(L["niche"]["H"])
+    vs = sorted(L["verticals"], key=lambda v: v["x"])
+    xs = [0.0] + [float(v["x"]) for v in vs] + [W]
+    out = []
+    for i in range(len(xs) - 1):
+        x0, x1 = xs[i], xs[i + 1]
+        if x1 - x0 < 1:
+            continue
+        left = vs[i - 1] if i > 0 else None
+        right = vs[i] if i < len(vs) else None
+        # bu kolonu kesen yataylardan z-sınırları
+        zs = {0.0, H}
+        for h in L["horizontals"]:
+            if h["x0"] <= x0 + 1 and h["x1"] >= x1 - 1:
+                zs.add(float(h["z"]))
+        for v in (left, right):
+            if v:
+                zs.add(float(v["z0"])); zs.add(float(v["z1"]))
+        zs = sorted(zs)
+        for j in range(len(zs) - 1):
+            z0, z1 = zs[j], zs[j + 1]
+            if z1 - z0 < 1:
+                continue
+            lf = (left is None) or (float(left["z0"]) <= z0 + 1 and float(left["z1"]) >= z1 - 1)
+            rf = (right is None) or (float(right["z0"]) <= z0 + 1 and float(right["z1"]) >= z1 - 1)
+            if not (lf and rf):
+                continue                       # bu bantta bir kenar kapalı değil → gerçek kutu yok
+            out.append({"x0": x0, "x1": x1, "z0": z0, "z1": z1,
+                        "w": round(x1 - x0, 1), "h": round(z1 - z0, 1),
+                        "left_full": left is not None, "right_full": right is not None})
+    return out
+
+
+def find_compartment(w, h, L=None, tol_w=40.0, tol_h=40.0):
+    """Verilen (w,h)'ye en yakın kapalı bölmeyi bul (kapı/panel montajı için).
+    Sığma şartı: bölme parçadan biraz büyük olmalı (± tol); en yakın (en az boşluk
+    bırakan) bölme döner. Uymayan çıktıysa None."""
+    cands = [c for c in compartments(L)
+             if c["w"] >= w - tol_w and c["h"] >= h - tol_h
+             and c["w"] <= w + tol_w * 6 and c["h"] <= h + tol_h * 6]
+    if not cands:
+        return None
+    return min(cands, key=lambda c: (c["w"] - w) ** 2 + (c["h"] - h) ** 2)
+
 def import_layout(path=None, clear=True, context=True, plan=True):
     """JSON'dan dik dolabı kurar. verticals {x,z0,z1}, horizontals {z,x0,x1},
     params.outer_frame ve trim edilmiş uç ölçülerini kullanır.
@@ -252,6 +334,101 @@ def clear_flat():
         _undo("clear_flat")
         return {"cleared": FLAT_COLL}
     return {"cleared": None}
+
+MIRROR_FRAME = {"vL_x": 1066, "vR_x": 1806, "z0": 214, "z1": 1743, "thickness_mm": 6.0}
+DOOR_BAY = {"x0": 2340, "x1": 3100, "z_shelf": 1620, "z_top_vertical_x": 2340,
+            "door_w": 376.5, "door_h": 369.0, "door_t": 15.0}
+BACK_T = 8.0        # mm — free standing arkalık kalınlığı
+
+
+def _back_heights(L=None):
+    """Her kolonun GERÇEK dikey erişimine (en yüksek sınırı dikey) göre arkalık
+    yüksekliği. Sabit değer değil — tasarım değişinceye kadar buradan türer."""
+    L = L or load_layout()
+    H = float(L["niche"]["H"])
+    by_x = {}
+    for v in L["verticals"]:
+        by_x.setdefault(v["x"], []).append(float(v["z1"]))
+    xs = sorted(by_x)
+    bounds = [0.0] + xs + [float(L["niche"]["W"])]
+    out = []
+    for i in range(len(bounds) - 1):
+        x0, x1 = bounds[i], bounds[i + 1]
+        if x1 - x0 < 1:
+            continue
+        left = max(by_x[xs[i - 1]]) if i > 0 else None
+        right = max(by_x[xs[i]]) if i < len(xs) else None
+        h = max(v for v in (left, right) if v is not None) if (left or right) else H
+        out.append({"x0": x0, "x1": x1, "h": h})
+    return out
+
+
+def build_backs(L=None, back_t=BACK_T, coll_name=None):
+    """Free-standing için arka kapak: her kolonun kendi dikey erişimine kadar,
+    montajın arkasına (Y=D..D+back_t) eklenen sırt paneli. Niş duvarına
+    yaslanmaya gerek bırakmaz."""
+    L = L or load_layout()
+    D = float(L["params"]["depth"])
+    coll = _coll(coll_name or ASSEMBLY_COLL)
+    mat = _wood()
+    made = []
+    y0, y1 = back_range(D, back_t)     # içeri (öne) doğru — asla Target_Space duvarına taşmaz
+    for seg in _back_heights(L):
+        name = "Back_%d_%d" % (round(seg["x0"]), round(seg["x1"]))
+        _box(coll, mat, name, seg["x0"], seg["x1"], y0, y1, 0.0, seg["h"])
+        made.append(name)
+    return made
+
+
+def build_mirror(L=None, coll_name=None, back_t=BACK_T):
+    """Ayna, arkalığın (Back_*) ÖN yüzüne monte edilir — çıplak D duvarına değil.
+    Arkalık kalınlığı `back_t` değişirse ayna otomatik onun önünde kalır."""
+    L = L or load_layout()
+    D = float(L["params"]["depth"]); t = float(L["params"]["thickness"])
+    F = MIRROR_FRAME
+    coll = _coll(coll_name or ASSEMBLY_COLL)
+    mat = bpy.data.materials.get("Mirror_Glass")
+    if mat is None:
+        mat = bpy.data.materials.new("Mirror_Glass"); mat.use_nodes = True
+        b = mat.node_tree.nodes.get("Principled BSDF")
+        b.inputs["Base Color"].default_value = (0.75, 0.82, 0.85, 1.0)
+        b.inputs["Metallic"].default_value = 1.0
+        b.inputs["Roughness"].default_value = 0.03
+        mat.diffuse_color = (0.75, 0.82, 0.85, 1.0)
+    x0, x1 = F["vL_x"] + t / 2, F["vR_x"] - t / 2
+    z0, z1 = F["z0"] + t / 2, F["z1"] - t / 2
+    back_face = D - back_t                       # arkalığın ön yüzü (montaj düzlemi)
+    y0, y1 = back_range(back_face, F["thickness_mm"])
+    ob = _box(coll, mat, "Ayna_Mirror", x0, x1, y0, y1, z0, z1)
+    return ob.name
+
+
+def build_doors(L=None, coll_name=None):
+    L = L or load_layout()
+    B = DOOR_BAY
+    coll = _coll(coll_name or ASSEMBLY_COLL)
+    mat = _wood()
+    slack = (B["x1"] - B["x0"]) - 2 * B["door_w"]
+    xL0 = B["x0"] + slack / 2
+    xL1 = xL0 + B["door_w"]
+    xR0, xR1 = xL1, xL1 + B["door_w"]
+    shelf_top = B["z_shelf"] + float(L["params"]["thickness"]) / 2
+    z0, z1 = shelf_top, shelf_top + B["door_h"]
+    y0, y1 = front_range(B["door_t"])       # cepheden koridora taşan overlay kapak
+    names = []
+    for suffix, (dx0, dx1) in (("L__group_44", (xL0, xL1)), ("R__group_47", (xR0, xR1))):
+        ob = _box(coll, mat, "Door_right_%s" % suffix, dx0, dx1, y0, y1, z0, z1)
+        names.append(ob.name)
+    return names
+
+
+def build_extras(L=None):
+    """import_layout() ASSEMBLY_COLL'u SIFIRDAN kurar (JSON'da olmayan her şeyi siler) —
+    bu yüzden ayna/kapı/arkalık gibi JSON dışı ekler her import_layout() çağrısından
+    SONRA yeniden kurulmalı. Tek çağrıda üçünü de yeniden ekler (idempotent)."""
+    L = L or load_layout()
+    return {"backs": build_backs(L), "mirror": build_mirror(L), "doors": build_doors(L)}
+
 
 def rebuild(**flatten_kw):
     """En sık iterasyon: JSON'u yeniden oku, dik dolabı kur, sonra yatık dizilimi çıkar."""

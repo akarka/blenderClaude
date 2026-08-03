@@ -30,9 +30,11 @@ Serbestlik (tolerans):
 """
 import bpy, json, os, colorsys
 import blender_cabinet_kit as kit
+import nesting
 
 OPTION_COLL = "design_option"
 STOCK_COLL  = "Raw_Flat_Manual"
+NEST_COLL   = "Nesting_Overlay"
 OPTION_RGBA = (0.30, 0.55, 0.75, 1.0)   # design_option mavimsi → orijinalden ayırt edilsin
 
 CFG = {
@@ -84,158 +86,124 @@ def read_demand(layout=None):
 
 # ================= kesim mantığı =================
 
-def _rip(sheet, width, kerf, min_len=0.0):
-    """Levhayı `width` genişliğinde şeritlere böl. İki yön denenir; `min_len`'den kısa
-    şerit veren yön elenir (uzun parça o levhadan çıkmıyorsa o yön işe yaramaz).
-    Kalanlar arasında toplam şerit uzunluğu en yüksek olan seçilir (eşitlikte uzun şerit).
-    → {len, count, rem_area} ya da None."""
-    best = None
-    for L, cross in ((sheet["w"], sheet["h"]), (sheet["h"], sheet["w"])):
-        n = int((cross + kerf) // (width + kerf))
-        if n < 1 or L + 0.5 < min_len:
-            continue
-        used = n * width + max(0, n - 1) * kerf
-        cand = (n * L, L, n, (cross - used) * L)
-        if best is None or cand[:2] > best[:2]:
-            best = cand
-    if best is None:
-        return None
-    _, L, n, rem = best
-    return {"len": L, "count": n, "rem_area": rem}
-
-
 def _thk_ok(sheet_t, need_t, tol):
     return abs(sheet_t - need_t) <= tol
 
 
 def optimize(layout=None, stock=None, cfg=None):
-    """Tasarım + stok → üretim planı. Sahneyi değiştirmez (saf hesap)."""
+    """Tasarım + stok → üretim planı. Sahneyi değiştirmez (saf hesap).
+
+    Sezgisel (hangi parça hangi levhaya) burada; 2B yerleşim ve kesim/fire
+    muhasebesi `nesting.NestingPlan`'da — aynı koordinatlar hem Blender
+    overlay'ine hem rapora gitsin diye."""
     C = dict(CFG); C.update(cfg or {})
     kerf = C["kerf_mm"]
     L, demand = read_demand(layout)
     sheets = [dict(s) for s in (stock if stock is not None else read_stock())]
-    for s in sheets:
-        s["used"] = False
 
-    strips = []          # açık şeritler: {sheet,len,left,width,t,pieces[]}
+    np_ = nesting.NestingPlan(kerf=kerf, min_keep=C["min_keep_mm"])
+    by_name = {s["name"]: s for s in sheets}
     assign, missing = [], []
+
+    def record(it, sheet_name, cut_len, full):
+        rec = {"part": it["id"], "role": it["role"], "need_mm": round(it["len"]),
+               "cut_mm": round(cut_len), "depth_mm": round(it["depth"]),
+               "from": sheet_name, "thk_mm": by_name[sheet_name]["t"], "full_length": full}
+        if full:
+            rec["delta_pct"] = round((cut_len - it["len"]) / it["len"] * 100, 1)
+            it["opt_len"] = cut_len
+        assign.append(rec)
 
     # Uzun parça önce: uzunlar en kıt kaynağı (uzun şerit) seçsin.
     for it in sorted(demand, key=lambda a: -a["len"]):
         need, w, t = it["len"], it["depth"], it["thk"]
         growable = it["role"] in C["grow_roles"]
         lo, hi = need * (1 - C["tol_hi"]), min(need * (1 + C["tol_hi"]), it["max_len"])
+        done = False
 
-        # 1) TAM BOY: açık şeritlerden tolerans bandına düşen var mı (hiç ebatlama yok)
-        hit = None
+        # 1) TAM BOY: boş bir açık şerit tolerans bandına düşüyorsa ebatlama hiç yapılmaz
         if growable:
-            cands = [s for s in strips
-                     if abs(s["width"] - w) < 0.5 and _thk_ok(s["t"], t, C["thk_tol_mm"])
-                     and not s["pieces"] and lo <= s["len"] <= hi]
+            cands = [(sh, st) for sh in np_.sheets.values() for st in sh.open_strips(w)
+                     if not st.pieces and lo <= st.length <= hi
+                     and _thk_ok(sh.t, t, C["thk_tol_mm"])]
             if cands:
-                hit = max(cands, key=lambda s: s["len"])
+                sh, st = max(cands, key=lambda p: p[1].length)
+                sh.place(st, it["id"], st.length, full=True)
+                record(it, sh.name, st.length, True)
+                done = True
 
-        # 2) Açık şeritte yer var mı (ebatlama kesimi ile)
-        if hit is None:
-            fit = [s for s in strips
-                   if abs(s["width"] - w) < 0.5 and _thk_ok(s["t"], t, C["thk_tol_mm"])
-                   and s["left"] >= need + (kerf if s["pieces"] else 0)]
+        # 2) Açık şeritlerde best-fit (en az artık bırakan şerit)
+        if not done:
+            fit = [(sh, st) for sh in np_.sheets.values() for st in sh.open_strips(w)
+                   if st.fits(need, kerf) and _thk_ok(sh.t, t, C["thk_tol_mm"])]
             if fit:
-                s = min(fit, key=lambda s: s["left"])        # best-fit → en az artık
-                s["left"] -= need + (kerf if s["pieces"] else 0)
-                s["pieces"].append(it["id"])
-                assign.append({"part": it["id"], "role": it["role"], "need_mm": round(need),
-                               "cut_mm": round(need), "depth_mm": round(w),
-                               "from": s["sheet"], "thk_mm": s["t"], "full_length": False})
-                continue
+                sh, st = min(fit, key=lambda p: p[1].left)
+                sh.place(st, it["id"], need)
+                record(it, sh.name, need, False)
+                done = True
 
-        # 3) Yeni levha aç
-        if hit is None:
-            best_sheet, best_rip, best_score = None, None, None
+        # 3) Açık levhada yeni şerit yar (levha zaten kesilmiş, ek yarma ucuz)
+        if not done:
+            for sh in np_.sheets.values():
+                if not _thk_ok(sh.t, t, C["thk_tol_mm"]):
+                    continue
+                st = sh.open_strip(w, min_len=(lo if growable else need))
+                if st is None:
+                    continue
+                if growable and lo <= st.length <= hi:
+                    sh.place(st, it["id"], st.length, full=True)
+                    record(it, sh.name, st.length, True)
+                else:
+                    sh.place(st, it["id"], need)
+                    record(it, sh.name, need, False)
+                done = True
+                break
+
+        # 4) Hiç dokunulmamış levha aç — tam boy verebilen öncelikli, sonra en az artık
+        if not done:
+            best = None
             for s in sheets:
-                if s["used"] or not _thk_ok(s["t"], t, C["thk_tol_mm"]):
+                if s["name"] in np_.sheets or not _thk_ok(s["t"], t, C["thk_tol_mm"]):
                     continue
-                r = _rip(s, w, kerf, min_len=(lo if growable else need))
-                if r is None:
+                probe = nesting.SheetNesting(s["name"], s["w"], s["h"], s["t"],
+                                             kerf=kerf, min_keep=C["min_keep_mm"])
+                pr = probe.plan_rip(w, min_len=(lo if growable else need))
+                if pr is None:
                     continue
-                # skor: tam boy kullanılabiliyorsa öncelik, sonra en az artık
-                full = growable and lo <= r["len"] <= hi
-                score = (0 if full else 1, abs(r["len"] - need) if full else r["len"] - need)
-                if best_score is None or score < best_score:
-                    best_sheet, best_rip, best_score = s, r, score
-            if best_sheet is None:
+                slen = pr[1]
+                full = growable and lo <= slen <= hi
+                score = (0 if full else 1, abs(slen - need) if full else slen - need)
+                if best is None or score < best[0]:
+                    best = (score, s, full)
+            if best is None:
                 missing.append({"part": it["id"], "need_mm": round(need),
                                 "depth_mm": round(w), "thk_mm": t})
                 continue
-            best_sheet["used"] = True
-            for _ in range(best_rip["count"]):
-                strips.append({"sheet": best_sheet["name"], "len": best_rip["len"],
-                               "left": best_rip["len"], "width": w, "t": best_sheet["t"],
-                               "pieces": [], "rem_area": best_rip["rem_area"]})
-            open_strips = [s for s in strips if s["sheet"] == best_sheet["name"] and not s["pieces"]]
-            hit = open_strips[0] if (growable and lo <= best_rip["len"] <= hi) else None
-            if hit is None:
-                s = open_strips[0]
-                s["left"] -= need
-                s["pieces"].append(it["id"])
-                assign.append({"part": it["id"], "role": it["role"], "need_mm": round(need),
-                               "cut_mm": round(need), "depth_mm": round(w),
-                               "from": s["sheet"], "thk_mm": s["t"], "full_length": False})
-                continue
-
-        # TAM BOY kullan: şerit bütün olarak parçaya gider
-        hit["left"] = 0.0
-        hit["pieces"].append(it["id"])
-        hit["full"] = True
-        it["opt_len"] = hit["len"]
-        assign.append({"part": it["id"], "role": it["role"], "need_mm": round(need),
-                       "cut_mm": round(hit["len"]), "depth_mm": round(w),
-                       "from": hit["sheet"], "thk_mm": hit["t"], "full_length": True,
-                       "delta_pct": round((hit["len"] - need) / need * 100, 1)})
-
-    # --- kesim ve fire muhasebesi: yalnız FİİLEN yapılan kesimler sayılır.
-    # Bir levhadan 2 şerit lazımsa 2 yarma yapılır; levhanın geri kalanı kesilmeden stokta kalır.
-    from collections import defaultdict
-    rip_cuts = cross_cuts = 0
-    waste_mm2 = offcut_mm2 = 0.0
-    by_sheet = defaultdict(list)
-    for s in strips:
-        by_sheet[s["sheet"]].append(s)
-    for _name, ss in by_sheet.items():
-        n = len(ss)
-        used = [s for s in ss if s["pieces"]]
-        if not used:
-            continue                                      # levhaya hiç dokunulmadı
-        rip_cuts += len(used) if len(used) < n else max(0, n - 1)
-        waste_mm2 += len(used) * kerf * ss[0]["len"]      # yarma testere payı
-        if len(used) == n:
-            waste_mm2 += ss[0]["rem_area"]                # levha bitti → kenar artığı fire
-        else:
-            offcut_mm2 += (n - len(used)) * ss[0]["len"] * ss[0]["width"]
-        for s in used:
-            k = len(s["pieces"])
-            if s.get("full"):
-                continue                                  # tam boy → ebatlama kesimi yok
-            cross_cuts += k if s["left"] >= kerf else max(0, k - 1)
-            if s["left"] >= C["min_keep_mm"]:
-                offcut_mm2 += s["left"] * s["width"]      # kullanılabilir artık
+            _, s, full = best
+            sh = np_.sheet(s["name"], s["w"], s["h"], s["t"])
+            st = sh.open_strip(w, min_len=(lo if growable else need))
+            if full:
+                sh.place(st, it["id"], st.length, full=True)
+                record(it, sh.name, st.length, True)
             else:
-                waste_mm2 += s["left"] * s["width"]       # fire
-    used_strips = [s for s in strips if s["pieces"]]
+                sh.place(st, it["id"], need)
+                record(it, sh.name, need, False)
 
-    part_area = sum(a["cut_mm"] * a["depth_mm"] for a in assign)
+    agg = np_.stats()
     plan = {
         "layout": L,
         "demand": demand,
         "assign": assign,
         "missing": missing,
-        "cuts": {"rip": round(rip_cuts), "cross": round(cross_cuts),
-                 "total": round(rip_cuts + cross_cuts)},
-        "area_m2": {"parts": round(part_area * 1e-6, 3),
-                    "waste": round(waste_mm2 * 1e-6, 3),
-                    "reusable_offcut": round(offcut_mm2 * 1e-6, 3)},
-        "sheets_used": sorted({s["sheet"] for s in used_strips}),
+        "nesting": np_,
+        "cuts": {"rip": agg["rip_cuts"], "cross": agg["cross_cuts"],
+                 "total": agg["rip_cuts"] + agg["cross_cuts"]},
+        "area_m2": {"parts": round(agg["part_area"] * 1e-6, 3),
+                    "waste": round(agg["waste_area"] * 1e-6, 3),
+                    "reusable_offcut": round(agg["offcut_area"] * 1e-6, 3)},
+        "sheets_used": sorted(sh.name for sh in np_.touched()),
         "full_length_parts": [a["part"] for a in assign if a["full_length"]],
+        "nesting_errors": np_.validate(),
         "cfg": C,
     }
     plan["opt_layout"] = _apply(L, demand)
@@ -320,6 +288,184 @@ def build_option(plan, offset_mm=(0.0, 0.0, 0.0), clear=True, color=True,
     bpy.context.view_layer.update()
     kit._undo("build " + coll_name)
     return {"collection": coll_name, "objects": len(coll.objects)}
+
+
+def _stock_frames(coll=STOCK_COLL):
+    """Stok objelerinin dünya yerleşimi → {levha adı: (x0, y0, z_üst, w, h)}.
+    Yerel eksen hardcode edilmez; objenin dünya bbox'ından okunur (w→X, h→Y)."""
+    import mathutils
+    c = bpy.data.collections.get(coll)
+    if c is None:
+        raise Exception("%s koleksiyonu yok." % coll)
+    out = {}
+    for o in c.all_objects:
+        if o.type != 'MESH':
+            continue
+        pts = [o.matrix_world @ mathutils.Vector(v) for v in o.bound_box]
+        xs = [p.x / kit.MM for p in pts]; ys = [p.y / kit.MM for p in pts]
+        zs = [p.z / kit.MM for p in pts]
+        out[o.name.replace("FLAT_", "")] = (min(xs), min(ys), max(zs),
+                                            max(xs) - min(xs), max(ys) - min(ys))
+    return out
+
+
+def build_nesting_overlay(plan, coll_name=NEST_COLL, clear=True, lift_mm=6.0,
+                          show_offcuts=True, stock=STOCK_COLL):
+    """Kesilen parçaları ham levhaların ÜSTÜNE, gerçek nesting konumlarında dizer.
+
+    `nesting.rects()` levha yereli (w,h) koordinatı verir; stok objesinin dünya
+    bbox'ıyla toplanıp yerine oturtulur. Parça rengi `design_option`'daki ile aynı
+    (kaynak levha rengi), böylece üç koleksiyon tek renk kodunu paylaşır."""
+    np_ = plan.get("nesting")
+    if np_ is None:
+        raise Exception("plan'da nesting yok — optimize()'ı güncel sürümle çalıştır.")
+    frames = _stock_frames(stock)
+    pal = _palette({sh.name for sh in np_.touched()})
+    coll = kit._coll(coll_name, fresh=clear)
+    placed, skipped = 0, []
+    for sh in np_.touched():
+        fr = frames.get(sh.name)
+        if fr is None:
+            skipped.append(sh.name)
+            continue
+        x0, y0, ztop, fw, fh = fr
+        # stok objesi ile nesting aynı yönde mi? değilse (w,h) eksenlerini takasla
+        swap = abs(fw - sh.w) > 1.0 and abs(fw - sh.h) <= 1.0
+        mat = kit._flat_mat("SRC_" + sh.name, pal[sh.name])
+        for r in sh.rects():
+            rx, ry, rw, rh = (r["y"], r["x"], r["h"], r["w"]) if swap else \
+                             (r["x"], r["y"], r["w"], r["h"])
+            kit._box(coll, mat, "NEST_%s__%s" % (r["part"], sh.name),
+                     x0 + rx, x0 + rx + rw, y0 + ry, y0 + ry + rh,
+                     ztop + lift_mm, ztop + lift_mm + r["t"])
+            placed += 1
+        if show_offcuts:
+            om = kit._flat_mat("NEST_offcut", (0.85, 0.80, 0.25, 1.0))
+            for r in sh.offcut_rects():
+                rx, ry, rw, rh = (r["y"], r["x"], r["h"], r["w"]) if swap else \
+                                 (r["x"], r["y"], r["w"], r["h"])
+                if rw < 1 or rh < 1:
+                    continue
+                kit._box(coll, om, "OFFCUT_%s_%s" % (sh.name, r["kind"]),
+                         x0 + rx, x0 + rx + rw, y0 + ry, y0 + ry + rh,
+                         ztop + lift_mm, ztop + lift_mm + 2.0)
+    bpy.context.view_layer.update()
+    kit._undo("build " + coll_name)
+    return {"collection": coll_name, "placed": placed, "sheets": len(np_.touched()),
+            "no_stock_object": skipped, "errors": np_.validate()}
+
+
+WOOD_COLLS = ("260728_raw", STOCK_COLL, "Designed_Cabinet", OPTION_COLL, NEST_COLL)
+WOOD_TEX_FILE = "Screenshot_10.png"
+
+
+def wood_texture_mat(path=None, name="Wood_Tex", scale=1.4, rough=0.55):
+    """Ahşap doku materyali. Objelerde UV yok → BOX projeksiyon + Object koordinatı
+    (kutu yüzlerine damar yönü tutarlı oturur, ölçek dünya birimiyle sabit kalır)."""
+    m = bpy.data.materials.get(name)
+    if m is not None:
+        return m
+    path = path or os.path.join(kit.PROJECT_DIR, WOOD_TEX_FILE)
+    if not os.path.exists(path):
+        raise Exception("Doku bulunamadı: %s" % path)
+    img = bpy.data.images.load(path, check_existing=True)
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; nodes, links = nt.nodes, nt.links
+    bsdf = nodes.get("Principled BSDF")
+    co = nodes.new("ShaderNodeTexCoord");  co.location = (-1000, 200)
+    mp = nodes.new("ShaderNodeMapping");   mp.location = (-800, 200)
+    tx = nodes.new("ShaderNodeTexImage");  tx.location = (-560, 200)
+    tx.image = img; tx.projection = 'BOX'; tx.projection_blend = 0.25
+    mp.inputs["Scale"].default_value = (scale, scale, scale)
+    links.new(co.outputs["Object"], mp.inputs["Vector"])
+    links.new(mp.outputs["Vector"], tx.inputs["Vector"])
+    links.new(tx.outputs["Color"], bsdf.inputs["Base Color"])
+    if "Roughness" in bsdf.inputs:
+        bsdf.inputs["Roughness"].default_value = rough
+    m.diffuse_color = (0.42, 0.20, 0.12, 1.0)      # Solid modda yaklaşık ton
+    return m
+
+
+def apply_wood_texture(colls=WOOD_COLLS, skip_prefix=("OFFCUT_", "Ayna_"), remember=True):
+    """Ahşap objelere doku materyalini uygular.
+
+    Renk kodu KAYBOLMAZ: her objenin mevcut renk materyali adı `mat_color` custom
+    property'sine yazılır ve rengi `obj.color`'a kopyalanır. Böylece
+      * Material Preview / Rendered → ahşap doku,
+      * Solid shading + Color:Object → renk kodu
+    aynı anda erişilebilir kalır. Kalıcı takas için `show_color_codes()`."""
+    tex = wood_texture_mat()
+    n = 0
+    for cn in colls:
+        c = bpy.data.collections.get(cn)
+        if c is None:
+            continue
+        for o in c.all_objects:
+            if o.type != 'MESH' or o.name.startswith(skip_prefix):
+                continue
+            cur = o.data.materials[0] if len(o.data.materials) else None
+            if remember and cur is not None and cur.name != tex.name:
+                o["mat_color"] = cur.name
+                o.color = tuple(cur.diffuse_color)
+            o.data.materials.clear(); o.data.materials.append(tex)
+            n += 1
+    bpy.context.view_layer.update(); kit._undo("apply wood texture")
+    return {"textured": n, "material": tex.name}
+
+
+def show_color_codes(on=True, colls=WOOD_COLLS, skip_prefix=("OFFCUT_",)):
+    """Renk kodu ↔ ahşap doku arasında kalıcı geçiş (materyali takaslar).
+    `on=True` saklanan renk materyaline döner, `False` dokuya geri alır."""
+    tex = wood_texture_mat()
+    n = 0
+    for cn in colls:
+        c = bpy.data.collections.get(cn)
+        if c is None:
+            continue
+        for o in c.all_objects:
+            if o.type != 'MESH' or o.name.startswith(skip_prefix):
+                continue
+            if on:
+                m = bpy.data.materials.get(o.get("mat_color") or "")
+                if m is None:
+                    continue                      # bu objenin kayıtlı rengi yok
+            else:
+                m = tex
+            o.data.materials.clear(); o.data.materials.append(m)
+            n += 1
+    bpy.context.view_layer.update(); kit._undo("swap wood/color")
+    return {"switched": n, "mode": "color_code" if on else "wood_texture"}
+
+
+def viewport_color(mode="OBJECT"):
+    """Solid shading renk kaynağı: 'OBJECT' (renk kodu) | 'MATERIAL' | 'TEXTURE'."""
+    n = 0
+    for area in bpy.context.screen.areas:
+        if area.type != 'VIEW_3D':
+            continue
+        for sp in area.spaces:
+            if sp.type == 'VIEW_3D':
+                sp.shading.color_type = mode
+                n += 1
+    return {"viewports": n, "color_type": mode}
+
+
+def uncolor_stock(coll=STOCK_COLL):
+    """`color_stock`'un tersi: stoku özgün ahşap malzemesine döndürür (renk kodunu kaldırır)."""
+    c = bpy.data.collections.get(coll)
+    if c is None:
+        raise Exception("%s koleksiyonu yok." % coll)
+    wood = kit._wood()
+    n = 0
+    for o in c.all_objects:
+        if o.type != 'MESH':
+            continue
+        o.data.materials.clear()
+        o.data.materials.append(wood)
+        n += 1
+    bpy.context.view_layer.update()
+    kit._undo("uncolor stock")
+    return {"reset": n}
 
 
 def color_stock(plan, coll=STOCK_COLL, dim_unused=True):
@@ -424,7 +570,7 @@ def report_md(plan, path=None, source_name=None, option_name=OPTION_COLL):
 
 def run(layout=None, offset_mm=(0.0, 0.0, 0.0), clear=True, cfg=None,
         write_report=True, color=True, option_name=OPTION_COLL, report_name=None,
-        recolor_stock=True):
+        recolor_stock=True, overlay=True, nest_name=NEST_COLL):
     """Uçtan uca: optimize → <option_name> kur → (istenirse) stoku renk kodla → rapor yaz.
 
     `option_name` / `report_name` farklı tasarımları ayrı koleksiyon/rapor olarak tutar.
@@ -434,12 +580,15 @@ def run(layout=None, offset_mm=(0.0, 0.0, 0.0), clear=True, cfg=None,
     built = build_option(plan, offset_mm=offset_mm, clear=clear, color=color,
                           coll_name=option_name)
     leg = color_stock(plan) if (color and recolor_stock) else None
+    nest = build_nesting_overlay(plan, coll_name=nest_name) if overlay else None
     rep = report_md(plan, path=_report_path(report_name),
                      source_name=os.path.basename(layout) if layout else None,
                      option_name=option_name) if write_report else None
     return {"objects": built["objects"], "collection": option_name, "cuts": plan["cuts"],
             "area_m2": plan["area_m2"], "full_length": plan["full_length_parts"],
             "missing": plan["missing"], "legend": leg["legend"] if leg else None,
+            "nesting": {"placed": nest["placed"], "sheets": nest["sheets"],
+                        "errors": nest["errors"]} if nest else None,
             "report": os.path.basename(rep) if rep else None}
 
 

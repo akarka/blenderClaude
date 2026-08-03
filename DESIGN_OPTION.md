@@ -13,7 +13,7 @@ Geometri Blender'da **`design_option`** koleksiyonunda.
 | Ebatlama (cross) kesimi | 16 |
 | **Toplam kesim** | **28** |
 | Parça alanı | 4.823 m² |
-| Fire | 0.900 m² |
+| Fire | 0.871 m² |
 | Yeniden kullanılabilir artık | 2.146 m² |
 | Kullanılan levha | 9 (group_10, group_12, group_29, group_35, group_5, group_51, group_7, group_8, group_9) |
 | Karşılanamayan parça | 0 |
