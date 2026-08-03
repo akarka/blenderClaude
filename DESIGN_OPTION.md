@@ -43,6 +43,22 @@ Geometri Blender'da **`design_option`** koleksiyonunda.
 | Vsep_4 | vertical | 1743 | 2025 | +16.2% | 300 | 20 | TAM BOY |
 | Vsep_3 | vertical | 1536 | 1536 | — | 10 | 20 | ebatlanır |
 
+## Kaynak levha → parçalar (renk kodu)
+
+Blender'da `design_option` parçası ile `Raw_Flat_Manual`'daki kaynak levhası **aynı renktedir**; obje adı `<prefix>_<parça>__<levha>`. Kullanılmayan levhalar gri.
+
+| Ham levha | Çıkan parçalar | Adet |
+|---|---|---|
+| group_10 | Vsep_4 | 1 |
+| group_12 | Shelf_15 | 1 |
+| group_29 | Shelf_2, Shelf_4 | 2 |
+| group_35 | Shelf_12 | 1 |
+| group_5 | Shelf_14, Shelf_7, Shelf_8 | 3 |
+| group_51 | Shelf_13, Shelf_3, Shelf_5 | 3 |
+| group_7 | Shelf_1, Shelf_11, Vsep_3 | 3 |
+| group_8 | Vsep_1, Vsep_2, Vsep_5 | 3 |
+| group_9 | Shelf_10, Shelf_6, Shelf_9 | 3 |
+
 ## Kısıtlar
 
 - Derinlik (dolap eni) ve raf z-seviyeleri **değiştirilmedi**.

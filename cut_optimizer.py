@@ -28,7 +28,7 @@ Serbestlik (tolerans):
   * Kalınlık ikamesi `CFG["thk_tol_mm"]` kadar serbest (18 mm yerine 20 mm stok);
     kullanılan gerçek kalınlık parça bazında raporlanır.
 """
-import bpy, json, os
+import bpy, json, os, colorsys
 import blender_cabinet_kit as kit
 
 OPTION_COLL = "design_option"
@@ -256,41 +256,108 @@ def _apply(L, demand):
 
 # ================= sahneye kurma =================
 
-def _build(coll, L, mat, off=(0.0, 0.0, 0.0), prefix="OPT"):
-    """Layout'u kit'in konvansiyonuyla kur (X=genişlik, Z=yükseklik, arka hizalı derinlik)."""
+def _palette(names):
+    """Kaynak levha başına ayırt edilebilir renk. Altın oranla hue dağıtılır →
+    komşu levhalar birbirine benzemez."""
+    out = {}
+    for i, n in enumerate(sorted(names)):
+        h = (0.07 + i * 0.6180339887) % 1.0
+        r, g, b = colorsys.hsv_to_rgb(h, 0.68, 0.92)
+        out[n] = (r, g, b, 1.0)
+    return out
+
+
+def _srcmap(plan):
+    """parça id → kesildiği ham levha adı."""
+    return {a["part"]: a["from"] for a in plan["assign"]}
+
+
+def _oname(prefix, pid, srcmap):
+    """design_option obje adı: parça kimliği + kaynak levha (izlenebilirlik)."""
+    src = srcmap.get(pid)
+    return "%s_%s__%s" % (prefix, pid, src) if src else "%s_%s" % (prefix, pid)
+
+
+def _build(coll, L, matfn, off=(0.0, 0.0, 0.0), prefix="OPT", srcmap=None):
+    """Layout'u kit'in konvansiyonuyla kur (X=genişlik, Z=yükseklik, arka hizalı derinlik).
+    `matfn(parça_id)` o parçanın (kaynak levha rengiyle) materyalini döndürür."""
+    srcmap = srcmap or {}
     D = float(L["params"]["depth"]); t = float(L["params"]["thickness"])
     W = float(L["niche"]["W"]); H = float(L["niche"]["H"])
     ox, oy, oz = off
     if bool(L["params"].get("outer_frame", False)):
-        kit._box(coll, mat, prefix + "_Frame_L", ox, ox + t, oy, oy + D, oz, oz + H)
-        kit._box(coll, mat, prefix + "_Frame_R", ox + W - t, ox + W, oy, oy + D, oz, oz + H)
+        for pid, x0, x1 in (("Frame_L", 0.0, t), ("Frame_R", W - t, W)):
+            kit._box(coll, matfn(pid), _oname(prefix, pid, srcmap),
+                     ox + x0, ox + x1, oy, oy + D, oz, oz + H)
     for i, v in enumerate(sorted(L["verticals"], key=lambda a: a["x"]), 1):
-        dv = float(v.get("depth", D))
-        kit._box(coll, mat, "%s_Vsep_%d" % (prefix, i),
+        pid = "Vsep_%d" % i; dv = float(v.get("depth", D))
+        kit._box(coll, matfn(pid), _oname(prefix, pid, srcmap),
                  ox + v["x"] - t / 2, ox + v["x"] + t / 2,
                  oy + D - dv, oy + D, oz + v["z0"], oz + v["z1"])
     for i, h in enumerate(sorted(L["horizontals"], key=lambda a: a["z"]), 1):
-        dh = float(h.get("depth", D))
-        kit._box(coll, mat, "%s_Shelf_%d" % (prefix, i),
+        pid = "Shelf_%d" % i; dh = float(h.get("depth", D))
+        kit._box(coll, matfn(pid), _oname(prefix, pid, srcmap),
                  ox + h["x0"], ox + h["x1"], oy + D - dh, oy + D,
                  oz + h["z"] - t / 2, oz + h["z"] + t / 2)
 
 
-def build_option(plan, offset_mm=(0.0, 0.0, 0.0), clear=True):
-    """Planın `opt_layout`'unu `design_option` koleksiyonunda kurar."""
-    coll = kit._coll(OPTION_COLL, fresh=clear)
-    mat = kit._flat_mat("OptionPanel", OPTION_RGBA)
-    _build(coll, plan["opt_layout"], mat, off=offset_mm)
+def build_option(plan, offset_mm=(0.0, 0.0, 0.0), clear=True, color=True,
+                  coll_name=OPTION_COLL, prefix="OPT"):
+    """Planın `opt_layout`'unu `coll_name` koleksiyonunda kurar (varsayılan design_option).
+    Obje adı `<prefix>_<parça>__<kaynak levha>`; rengi kaynak levhanın rengi."""
+    srcmap = _srcmap(plan)
+    pal = _palette(set(srcmap.values()))
+    plain = kit._flat_mat("OptionPanel", OPTION_RGBA)
+
+    def matfn(pid):
+        s = srcmap.get(pid)
+        if color and s:
+            return kit._flat_mat("SRC_" + s, pal[s])
+        return plain
+
+    coll = kit._coll(coll_name, fresh=clear)
+    _build(coll, plan["opt_layout"], matfn, off=offset_mm, prefix=prefix, srcmap=srcmap)
     bpy.context.view_layer.update()
-    kit._undo("build design_option")
-    return {"collection": OPTION_COLL, "objects": len(coll.objects)}
+    kit._undo("build " + coll_name)
+    return {"collection": coll_name, "objects": len(coll.objects)}
+
+
+def color_stock(plan, coll=STOCK_COLL, dim_unused=True):
+    """Ham stoku (`Raw_Flat_Manual`) design_option ile AYNI renk koduna boyar:
+    kullanılan levha → kendi rengi, kullanılmayan → sönük gri.
+    Böylece hangi parçanın hangi levhadan çıktığı iki koleksiyonda da renkten okunur."""
+    c = bpy.data.collections.get(coll)
+    if c is None:
+        raise Exception("%s koleksiyonu yok." % coll)
+    srcmap = _srcmap(plan)
+    used = {}
+    for pid, s in srcmap.items():
+        used.setdefault(s, []).append(pid)
+    pal = _palette(used)
+    grey = kit._flat_mat("SRC_unused", (0.30, 0.30, 0.30, 1.0))
+    n = 0
+    for o in c.all_objects:
+        if o.type != 'MESH':
+            continue
+        base = o.name.replace("FLAT_", "")
+        o.data.materials.clear()
+        if base in used:
+            o.data.materials.append(kit._flat_mat("SRC_" + base, pal[base]))
+            n += 1
+        elif dim_unused:
+            o.data.materials.append(grey)
+    bpy.context.view_layer.update()
+    kit._undo("color stock")
+    return {"used_sheets": len(used), "colored": n,
+            "legend": {k: sorted(v) for k, v in sorted(used.items())}}
 
 
 # ================= rapor =================
 
-def report_md(plan, path=None):
+def report_md(plan, path=None, source_name=None, option_name=OPTION_COLL):
     """Karşılaştırma dökümanı yaz (tasarım ↔ optimize edilmiş ↔ kesim planı)."""
     path = path or os.path.join(kit.PROJECT_DIR, "DESIGN_OPTION.md")
+    src = source_name or "panel_layout.json"
     a = plan["area_m2"]; c = plan["cuts"]
     rows = []
     for x in sorted(plan["assign"], key=lambda r: (r["role"], -r["need_mm"])):
@@ -299,11 +366,11 @@ def report_md(plan, path=None):
             x["part"], x["role"], x["need_mm"], x["cut_mm"], d,
             x["depth_mm"], "%.0f" % x["thk_mm"], "TAM BOY" if x["full_length"] else "ebatlanır"))
     md = [
-        "# DESIGN_OPTION.md — stok kısıtlı üretim seçeneği",
+        "# %s — stok kısıtlı üretim seçeneği" % os.path.basename(path),
         "",
-        "`cut_optimizer.run()` çıktısı. Kaynak tasarım → `panel_layout.json`, "
-        "stok → `Raw_Flat_Manual` (bkz. [PARTS_INVENTORY.md](PARTS_INVENTORY.md)).",
-        "Geometri Blender'da **`design_option`** koleksiyonunda.",
+        "`cut_optimizer.run()` çıktısı. Kaynak tasarım → `%s`, "
+        "stok → `Raw_Flat_Manual` (bkz. [PARTS_INVENTORY.md](PARTS_INVENTORY.md))." % src,
+        "Geometri Blender'da **`%s`** koleksiyonunda." % option_name,
         "",
         "## Özet",
         "",
@@ -330,6 +397,16 @@ def report_md(plan, path=None):
                "| Parça | Gerekli (mm) | Derinlik | Kalınlık |", "|---|---|---|---|"] + [
             "| %s | %d | %d | %.0f |" % (m["part"], m["need_mm"], m["depth_mm"], m["thk_mm"])
             for m in plan["missing"]]
+    used = {}
+    for x in plan["assign"]:
+        used.setdefault(x["from"], []).append(x["part"])
+    md += ["", "## Kaynak levha → parçalar (renk kodu)", "",
+           "Blender'da `%s` parçası ile `Raw_Flat_Manual`'daki kaynak levhası "
+           "**aynı renktedir**; obje adı `<prefix>_<parça>__<levha>`. "
+           "Kullanılmayan levhalar gri." % option_name,
+           "",
+           "| Ham levha | Çıkan parçalar | Adet |", "|---|---|---|"] + [
+        "| %s | %s | %d |" % (k, ", ".join(sorted(v)), len(v)) for k, v in sorted(used.items())]
     md += ["", "## Kısıtlar", "",
            "- Derinlik (dolap eni) ve raf z-seviyeleri **değiştirilmedi**.",
            "- Yatay raf boyları ayraç aralıklarından gelir → sabit.",
@@ -345,11 +422,29 @@ def report_md(plan, path=None):
     return path
 
 
-def run(layout=None, offset_mm=(0.0, 0.0, 0.0), clear=True, cfg=None, write_report=True):
-    """Uçtan uca: optimize → design_option kur → rapor yaz. Kompakt özet döner."""
+def run(layout=None, offset_mm=(0.0, 0.0, 0.0), clear=True, cfg=None,
+        write_report=True, color=True, option_name=OPTION_COLL, report_name=None,
+        recolor_stock=True):
+    """Uçtan uca: optimize → <option_name> kur → (istenirse) stoku renk kodla → rapor yaz.
+
+    `option_name` / `report_name` farklı tasarımları ayrı koleksiyon/rapor olarak tutar.
+    `recolor_stock=False`: Raw_Flat_Manual'daki mevcut renk lejantını (başka bir
+    design_option'a ait) ezme — birden fazla tasarımı yan yana tutarken kullan."""
     plan = optimize(layout, cfg=cfg)
-    built = build_option(plan, offset_mm=offset_mm, clear=clear)
-    rep = report_md(plan) if write_report else None
-    return {"objects": built["objects"], "cuts": plan["cuts"], "area_m2": plan["area_m2"],
-            "full_length": plan["full_length_parts"], "missing": plan["missing"],
-            "sheets_used": plan["sheets_used"], "report": os.path.basename(rep) if rep else None}
+    built = build_option(plan, offset_mm=offset_mm, clear=clear, color=color,
+                          coll_name=option_name)
+    leg = color_stock(plan) if (color and recolor_stock) else None
+    rep = report_md(plan, path=_report_path(report_name),
+                     source_name=os.path.basename(layout) if layout else None,
+                     option_name=option_name) if write_report else None
+    return {"objects": built["objects"], "collection": option_name, "cuts": plan["cuts"],
+            "area_m2": plan["area_m2"], "full_length": plan["full_length_parts"],
+            "missing": plan["missing"], "legend": leg["legend"] if leg else None,
+            "report": os.path.basename(rep) if rep else None}
+
+
+def _report_path(report_name):
+    if report_name is None:
+        return None
+    name = report_name if report_name.endswith(".md") else report_name + ".md"
+    return os.path.join(kit.PROJECT_DIR, name)

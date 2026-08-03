@@ -1,0 +1,91 @@
+{
+  "type": "panel_layout",
+  "version": 2,
+  "units": "mm",
+  "niche": {
+    "W": 3100,
+    "H": 2400
+  },
+  "params": {
+    "depth": 300,
+    "thickness": 18,
+    "outer_frame": false
+  },
+  "verticals": [
+    {
+      "x": 388,
+      "z0": 0,
+      "z1": 2400,
+      "depth": 300,
+      "length": 2400
+    },
+    {
+      "x": 775,
+      "z0": 0,
+      "z1": 2400,
+      "depth": 300,
+      "length": 2400
+    },
+    {
+      "x": 1163,
+      "z0": 0,
+      "z1": 2400,
+      "depth": 300,
+      "length": 2400
+    },
+    {
+      "x": 1550,
+      "z0": 0,
+      "z1": 2400,
+      "depth": 300,
+      "length": 2400
+    },
+    {
+      "x": 1938,
+      "z0": 0,
+      "z1": 2400,
+      "depth": 300,
+      "length": 2400
+    },
+    {
+      "x": 2325,
+      "z0": 0,
+      "z1": 2400,
+      "depth": 300,
+      "length": 2400
+    },
+    {
+      "x": 2713,
+      "z0": 0,
+      "z1": 2400,
+      "depth": 300,
+      "length": 2400
+    }
+  ],
+  "horizontals": [
+    {
+      "z": 600,
+      "x0": 0,
+      "x1": 3100,
+      "depth": 300,
+      "length": 3100,
+      "max_unsupported_span": 388
+    },
+    {
+      "z": 1200,
+      "x0": 0,
+      "x1": 3100,
+      "depth": 300,
+      "length": 3100,
+      "max_unsupported_span": 388
+    },
+    {
+      "z": 1800,
+      "x0": 0,
+      "x1": 3100,
+      "depth": 300,
+      "length": 3100,
+      "max_unsupported_span": 388
+    }
+  ]
+}
