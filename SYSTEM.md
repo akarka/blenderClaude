@@ -109,7 +109,21 @@ objeler, işlem **bir undo adımına yazılmazsa** bir sonraki `execute_blender_
 **kaybolur** (mesh'ler öksüz kalır, obje sayısı 0'a düşer). Çözüm: her üretici/yıkıcı işlemin
 sonunda `bpy.ops.ed.undo_push(message=...)`. Kit bunu tüm metodlarında zaten yapar.
 
-## 6. Tipik akış
+## 6. Canlı güncelleme (opsiyonel, MVP)
+
+Tarayıcıdaki araç, değişiklikleri Blender'a gerçek zamanlı gönderebilir — MCP'den **ayrı** bir kanal.
+
+- Blender: `kit.serve(port=9877)` → yerel HTTP server + `bpy.app.timers` başlatır. `kit.stop_serve()` durdurur.
+- `GET /` tasarım aracını servis eder (aynı origin → CORS yok); `POST /layout` layout JSON'unu alır.
+- Thread-güvenliği: server thread yalnız kuyruğa yazar; timer (ana thread) kuyruğu boşaltıp
+  `import_layout(data=..., clear=False, context=False, plan=False)` ile **yalnız dolabı** günceller.
+- HTML: export bar'ında "Canlı" toggle + "Blender'a gönder" butonu; canlı açıkken her değişiklik
+  (sürükleme dahil) ~80 ms debounce ile POST edilir.
+- Kullanım: `kit.serve()` → tarayıcıda **http://localhost:9877/** → "Canlı"yı işaretle.
+- Sınırlar: claude.ai Artifact'ten çalışmaz (CSP); `importlib.reload` öncesi `kit.stop_serve()`;
+  her uygulama bir `undo_push` ekler.
+
+## 7. Tipik akış
 
 1. `panel_separator_designer.html` aç, nişi (W/H/derinlik/kalınlık) gir, ayraçları çiz,
    gerekirse uçları trimle ve parça derinliklerini ayarla.

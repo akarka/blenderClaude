@@ -166,6 +166,9 @@
     width:100%; min-height:160px; resize:vertical; font-family:var(--mono); font-size:12px; line-height:1.5;
     color:var(--ink); background:var(--field); border:1px solid var(--field-line); border-radius:10px; padding:12px;
   }
+  .livedot{width:9px; height:9px; border-radius:50%; background:var(--field-line); flex:none; box-shadow:0 0 0 1px var(--field-line)}
+  .livedot.ok{background:var(--good); box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 30%, transparent)}
+  .livedot.err{background:var(--warn); box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 30%, transparent)}
   .toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0;
     background:var(--ink); color:var(--paper); font-size:13px; padding:9px 16px; border-radius:9px; box-shadow:var(--shadow);
     transition:opacity .2s ease, transform .2s ease; pointer-events:none}
@@ -223,6 +226,9 @@
     <div class="bar">
       <h3>Export (Blender'a ver)</h3>
       <div class="spacer" style="flex:1"></div>
+      <label class="chk" style="padding-bottom:0" title="Değişiklikleri Blender'a canlı gönder (kit.serve() açıkken)"><input type="checkbox" id="live"> Canlı</label>
+      <span class="livedot" id="liveDot" title="Blender bağlantı durumu"></span>
+      <button class="btn" id="sendBlender">Blender'a gönder</button>
       <button class="btn ghost" id="copy">Kopyala</button>
       <button class="btn" id="download">JSON indir</button>
     </div>
@@ -327,7 +333,7 @@
     edge((pxW/2)-18, pxH+10, S.W+" mm");
     edge(-54, pxH/2, S.H+" mm");
 
-    renderLists(); renderSummary(); renderJSON();
+    renderLists(); renderSummary(); renderJSON(); liveMaybe();
     $("kv").innerHTML="niş <b>"+S.W+"×"+S.H+"</b> mm · derinlik <b>"+S.depth+"</b> · kalınlık <b>"+t+"</b>";
 
     function box(x0,x1,z0,z1){
@@ -531,6 +537,27 @@
     a.href=URL.createObjectURL(b); a.download="panel_layout.json"; a.click(); URL.revokeObjectURL(a.href); toast("panel_layout.json indirildi");
   });
   var tmr; function toast(m){ var t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(tmr); tmr=setTimeout(function(){t.classList.remove("show");},1800); }
+
+  // ---- canlı Blender güncellemesi (kit.serve() ile) ----
+  // http(s)'ten servis edilirse aynı origin ('' → /layout); file://'den açılırsa localhost:9877.
+  var LIVE_BASE = (location.protocol==="http:"||location.protocol==="https:") ? "" : "http://localhost:9877";
+  var liveOn=false, liveTimer=null;
+  function setLiveDot(s){ var d=$("liveDot"); d.className="livedot"+(s?(" "+s):""); }
+  function postLayout(){
+    return fetch(LIVE_BASE+"/layout", {method:"POST", headers:{"Content-Type":"application/json"}, body:$("json").value})
+      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+      .then(function(){ setLiveDot("ok"); })
+      .catch(function(e){ setLiveDot("err"); throw e; });
+  }
+  function liveMaybe(){ if(!liveOn) return; clearTimeout(liveTimer); liveTimer=setTimeout(function(){ postLayout().catch(function(){}); }, 80); }
+  $("live").addEventListener("change", function(){
+    liveOn=$("live").checked;
+    if(liveOn){ postLayout().then(function(){ toast("Canlı bağlandı"); }).catch(function(){ toast("Blender'a ulaşılamadı — kit.serve() açık mı?"); $("live").checked=false; liveOn=false; }); }
+    else setLiveDot("");
+  });
+  $("sendBlender").addEventListener("click", function(){
+    postLayout().then(function(){ toast("Blender'a gönderildi"); }).catch(function(){ toast("Blender'a ulaşılamadı — kit.serve() açık mı?"); });
+  });
 
   // ---- import (v2 uç ölçüleri + eski v1 verticals_mm/horizontals_mm) ----
   function loadState(data){
