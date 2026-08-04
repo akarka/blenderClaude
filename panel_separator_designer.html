@@ -102,9 +102,50 @@
 
   .board{
     background:var(--field); border:1px solid var(--field-line); border-radius:12px;
-    padding:26px 30px 40px; box-shadow:var(--shadow); overflow-x:auto;
+    padding:26px 30px 40px 56px; box-shadow:var(--shadow); overflow-x:auto;
   }
-  .stagewrap{position:relative; margin:6px auto 0; width:max-content}
+  .stagewrap{position:relative; margin:30px auto 0; width:max-content}
+  /* ---- cetvel + kılavuzlar ---- */
+  .rul{position:absolute; background:var(--field); border:1px solid var(--field-line);
+    font-family:var(--mono); overflow:hidden; user-select:none}
+  .rul.x{left:0; top:-26px; height:24px; cursor:ew-resize}
+  .rul.z{top:0; left:-26px; width:24px; cursor:ns-resize}
+  .tick{position:absolute; background:var(--field-line)}
+  .rul.x .tick{bottom:0; width:1px} .rul.z .tick{right:0; height:1px}
+  .rlab{position:absolute; font-size:9px; color:var(--muted); white-space:nowrap; pointer-events:none}
+  .rul.x .rlab{top:2px; transform:translateX(-50%)}
+  .rul.z .rlab{left:2px; transform:translateY(-50%) rotate(-90deg); transform-origin:left center}
+  /* kılavuzun cetvel üzerindeki işareti — tıklayınca ölçü girilir */
+  .gmark{position:absolute; background:var(--accent); z-index:2}
+  .rul.x .gmark{bottom:0; width:2px; height:100%}
+  .rul.z .gmark{right:0; height:2px; width:100%}
+  .gval{position:absolute; z-index:3; font-family:var(--mono); font-size:8.5px; line-height:1.5;
+    color:#fff; background:var(--accent); border-radius:3px; padding:0 3px; cursor:text;
+    white-space:nowrap; font-variant-numeric:tabular-nums}
+  .rul.x .gval{top:1px; transform:translateX(-50%)}
+  .rul.z .gval{left:1px; transform:translateY(-50%)}
+  .gval:hover{filter:brightness(1.15); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%, transparent)}
+  .gedit{position:absolute; z-index:20; width:66px; font-family:var(--mono); font-size:11px;
+    padding:3px 5px; border:1.5px solid var(--accent); border-radius:6px;
+    background:var(--paper); color:var(--ink); font-variant-numeric:tabular-nums}
+  .gedit::-webkit-outer-spin-button,.gedit::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+  .gedit{-moz-appearance:textfield; appearance:textfield}
+  .guide{position:absolute; z-index:7; background:var(--accent); opacity:.65; touch-action:none}
+  .guide.x{top:0; width:1px; height:100%; cursor:ew-resize; margin-left:-0.5px}
+  .guide.z{left:0; height:1px; width:100%; cursor:ns-resize; margin-top:-0.5px}
+  .guide:hover{opacity:1; box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%, transparent)}
+  /* ---- sağ tık menüsü ---- */
+  .ctx{position:fixed; z-index:99; min-width:186px; padding:5px;
+    background:var(--field); border:1px solid var(--field-line); border-radius:10px; box-shadow:var(--shadow)}
+  .ctx button{display:flex; align-items:center; gap:8px; width:100%; text-align:left; border:none;
+    background:transparent; color:var(--ink); font-family:var(--sans); font-size:12.5px;
+    padding:6px 9px; border-radius:6px; cursor:pointer}
+  .ctx button:hover{background:color-mix(in srgb,var(--accent) 14%, transparent)}
+  .ctx button:disabled{opacity:.35; cursor:default; background:transparent}
+  .ctx button .k{margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--muted)}
+  .ctx .sep{height:1px; margin:4px 6px; background:var(--field-line)}
+  .ctx .ttl{font-size:10px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted);
+    padding:4px 9px 2px; font-weight:650}
   .stage{
     position:relative; background:var(--paper);
     border:1.5px solid var(--muted);
@@ -196,6 +237,22 @@
   .row .q{width:52px; flex:none}                 /* dikdörtgen (arkalık/kapak) uç ölçüsü */
   .row .nm{width:52px; flex:none} .row .nm input{font-weight:650}
   .row.mrow{gap:5px}
+  /* ---- kart ağacı: modüller üstte, parçalar bir alt hiyerarşide ---- */
+  .node{border:1px solid var(--field-line); border-radius:9px; overflow:hidden; background:var(--paper)}
+  .node + .node{margin-top:7px}
+  .node.open{border-color:var(--mod); box-shadow:0 0 0 1.5px color-mix(in srgb,var(--mod) 35%, transparent)}
+  .node > .row{margin:0; border-radius:0; background:transparent}
+  .node .caret{border:none; background:transparent; color:var(--muted); cursor:pointer;
+    font-size:10px; padding:2px 3px; flex:none; width:14px}
+  .sub{border-top:1px dashed var(--field-line); padding:7px 8px 8px}
+  .sub + .sub{border-top-style:dotted}
+  .subhd{display:flex; align-items:center; gap:6px; font-size:10px; text-transform:uppercase;
+    letter-spacing:.06em; color:var(--muted); font-weight:650; margin-bottom:5px}
+  .subhd .dot{width:7px; height:7px; border-radius:2px; flex:none}
+  .subhd .n{margin-left:auto; font-family:var(--mono); font-size:10px}
+  .subhd .add{border:none; background:transparent; color:var(--muted); cursor:pointer;
+    font-size:13px; line-height:1; padding:0 4px; border-radius:4px}
+  .subhd .add:hover{color:var(--accent); background:color-mix(in srgb,var(--accent) 14%, transparent)}
   .row .minfo{font-family:var(--mono); font-size:10.5px; color:var(--muted); white-space:nowrap; overflow:hidden}
   .row .ck{display:flex; align-items:center; flex:none}
   .row .ck input{width:15px; height:15px; accent-color:var(--mod); cursor:pointer}
@@ -284,30 +341,16 @@
     <div class="board">
       <div class="crumb" id="crumb"></div>
       <div class="stagewrap" id="stagewrap">
+        <div class="rul x" id="rulX" title="Sürükleyerek dikey kılavuz çek"></div>
+        <div class="rul z" id="rulZ" title="Sürükleyerek yatay kılavuz çek"></div>
         <div class="stage" id="stage"></div>
       </div>
     </div>
 
     <div class="side">
-      <div class="card cardv" id="cardV">
-        <h3>Dikey ayraçlar <span class="tag v" id="vcount">0</span></h3>
-        <div class="rows" id="vlist"></div>
-      </div>
-      <div class="card cardh" id="cardH">
-        <h3>Yatay ayraçlar <span class="tag h" id="hcount">0</span></h3>
-        <div class="rows" id="hlist"></div>
-      </div>
       <div class="card cardm" id="cardM">
         <h3>Modüller <span class="tag m" id="mcount">0</span></h3>
         <div class="rows" id="mlist"></div>
-      </div>
-      <div class="card cardb" id="cardB">
-        <h3>Arkalıklar <span class="tag b" id="bcount">0</span></h3>
-        <div class="rows" id="blist"></div>
-      </div>
-      <div class="card cardk" id="cardK">
-        <h3>Kapaklar <span class="tag k" id="kcount">0</span></h3>
-        <div class="rows" id="klist"></div>
       </div>
       <div class="card">
         <h3>Ölçüm özeti</h3>
@@ -363,14 +406,16 @@
     backT:10, doorT:18, doorGap:3,   // arkalık / kapak kalınlığı, kapaklar arası boşluk
     doorMode:'overlay',              // 'overlay' tam örtü (öne taşar) | 'inset' gömme (niş içine)
     showDoors:true,
-    modules:[]
+    modules:[],
+    guides:{x:[], z:[]}          // niş koordinatında kılavuz çizgileri (cetvelden çekilir)
   };
 
   var sel=null;        // aktif öğe (modül ya da parça) — tutamaçlar bunu izler
   var msel=[];         // çoklu seçim (shift+tık)
   var focus=null;      // içine girilen modül; null → niş seviyesi
   var drag=null;
-  var snapAt=null;
+  var snaps=[];        // o anda gösterilecek yapışma çizgileri: {axis,mm,m}
+  function addSnap(axis,mm,m){ if(mm!==null && mm!==undefined) snaps.push({axis:axis,mm:mm,m:m}); }
 
   function clamp(v,lo,hi){ return Math.min(hi, Math.max(lo, v)); }
   function isSel(o){ return o===sel || msel.indexOf(o)>=0; }
@@ -468,18 +513,73 @@
   }
 
   // ---- snap hedefleri (odaklı modülün LOKAL uzayında) ----
-  function zTargets(m){ var ib=modInner(m), a=[0,ib.zlo,ib.zhi,m.h];
+  // Kılavuzlar niş koordinatında tutulur → modül origin'i çıkarılarak eklenir.
+  function gx(m){ return S.guides.x.map(function(v){ return v-m.x; }); }
+  function gz(m){ return S.guides.z.map(function(v){ return v-m.z; }); }
+  function zTargets(m){ var ib=modInner(m), a=[0,ib.zlo,ib.zhi,m.h].concat(gz(m));
     m.horizontals.forEach(function(h){ a.push(h.z); }); return a; }
-  function xTargets(m){ var ib=modInner(m), a=[0,ib.xlo,ib.xhi,m.w];
+  function xTargets(m){ var ib=modInner(m), a=[0,ib.xlo,ib.xhi,m.w].concat(gx(m));
     m.verticals.forEach(function(v){ a.push(v.x); }); return a; }
-  function xFaces(m){ var ib=modInner(m), a=[0,ib.xlo,ib.xhi,m.w];
+  function xFaces(m){ var ib=modInner(m), a=[0,ib.xlo,ib.xhi,m.w].concat(gx(m));
     m.verticals.forEach(function(v){ a.push(v.x-S.thk/2, v.x+S.thk/2); }); return a; }
-  function zFaces(m){ var ib=modInner(m), a=[0,ib.zlo,ib.zhi,m.h];
+  function zFaces(m){ var ib=modInner(m), a=[0,ib.zlo,ib.zhi,m.h].concat(gz(m));
     m.horizontals.forEach(function(h){ a.push(h.z-S.thk/2, h.z+S.thk/2); }); return a; }
+  // Yapışınca hedefin TAM değeri döner (yuvarlama yok) — yoksa çizgi hedefte, parça
+  // yuvarlanmış değerde kalıyor ve highlight ile gerçek konum ayrışıyordu.
   function snap(val,targets,tol){
-    var best=val, bd=tol, hit=null;
-    targets.forEach(function(tp){ var d=Math.abs(tp-val); if(d<=bd){ bd=d; best=tp; hit=tp; } });
-    return {v:Math.round(best), hit:hit};
+    var best=null, bd=tol;
+    targets.forEach(function(tp){ var d=Math.abs(tp-val); if(d<bd){ bd=d; best=tp; } });
+    return best===null ? {v:Math.round(val), hit:null} : {v:best, hit:best};
+  }
+  // Kalınlığı olan parça taşınırken iki farklı yapışma anlamı var ve bunları
+  // karıştırmak sonucu imlecin son birkaç pikseline bağlı bırakıyordu:
+  //   ct → KILAVUZ: parçanın merkez ekseni hedefe oturur (referans çizgisi)
+  //   ft → YÜZ: parçanın bir yüzü hedefe değer (gövdeye/komşu panele dayanma)
+  function snapPart(center, half, ct, ft, tol){
+    var bv=null, bh=null, bd=tol;
+    ct.forEach(function(tp){
+      var d=Math.abs(tp-center); if(d<bd){ bd=d; bv=tp; bh=tp; }
+    });
+    ft.forEach(function(tp){
+      [tp+half, tp-half].forEach(function(c){
+        var d=Math.abs(c-center); if(d<bd){ bd=d; bv=c; bh=tp; }
+      });
+    });
+    return bv===null ? {v:Math.round(center), hit:null} : {v:bv, hit:bh};
+  }
+  // Dikdörtgen taşınırken iki kenardan biri hedefe otursun.
+  function snapSpan(lo, len, targets, tol){
+    var bv=null, bh=null, bd=tol;
+    targets.forEach(function(tp){
+      var d0=Math.abs(tp-lo);       if(d0<bd){ bd=d0; bv=tp;     bh=tp; }
+      var d1=Math.abs(tp-(lo+len)); if(d1<bd){ bd=d1; bv=tp-len; bh=tp; }
+    });
+    return bv===null ? {v:Math.round(lo), hit:null} : {v:bv, hit:bh};
+  }
+  // Mıknatıs alanı: ekranda 9px, ama kaba ölçekte mm cinsinden 20mm'yi aşmasın —
+  // yoksa 3100mm'lik nişte ~34mm'lik bir alan her şeyi kapıp küçük hatalara yol açıyor.
+  function snapTol(s){ return Math.min(9/s, 20); }
+  // taşıma hedefleri (modül-lokal): merkez → kılavuzlar, yüz → gövde içi + komşu paneller
+  function moveTX(m,self){
+    var ib=modInner(m), f=[ib.xlo,ib.xhi];
+    m.verticals.forEach(function(v){ if(v!==self) f.push(v.x-S.thk/2, v.x+S.thk/2); });
+    return {c:gx(m), f:f};
+  }
+  function moveTZ(m,self){
+    var ib=modInner(m), f=[ib.zlo,ib.zhi];
+    m.horizontals.forEach(function(h){ if(h!==self) f.push(h.z-S.thk/2, h.z+S.thk/2); });
+    return {c:gz(m), f:f};
+  }
+  // modül taşıma hedefleri (niş/dünya): kılavuzlar + çerçeve + diğer modüllerin kenarları
+  function worldTX(self){
+    var ib=nicheInner(), a=[0,ib.xlo,ib.xhi,S.W].concat(S.guides.x);
+    S.modules.forEach(function(m){ if(m!==self && !m.hidden) a.push(m.x, m.x+m.w); });
+    return a;
+  }
+  function worldTZ(self){
+    var ib=nicheInner(), a=[0,ib.zlo,ib.zhi,S.H].concat(S.guides.z);
+    S.modules.forEach(function(m){ if(m!==self && !m.hidden) a.push(m.z, m.z+m.h); });
+    return a;
   }
 
   // rafın desteklenmeyen açıklığı — modül içinde, kendi dikeyleriyle
@@ -565,17 +665,18 @@
     if(S.showDoors) vis.forEach(function(m){ m.doors.forEach(function(o){ drawRect('k',o,m); }); });
     vis.forEach(function(m){ drawModule(m); });
 
-    if(snapAt){
-      var off=snapAt.m ? (snapAt.axis==='z'?snapAt.m.z:snapAt.m.x) : 0;
+    snaps.forEach(function(sp){                // hedefler modül-lokal, kılavuzlar niş koordinatında
+      var off=sp.m ? (sp.axis==='z'?sp.m.z:sp.m.x) : 0;
       var sl=document.createElement("div"); sl.className="snapline";
-      if(snapAt.axis==='z'){ sl.style.left="0"; sl.style.top=((S.H-snapAt.mm-off)*s)+"px"; sl.style.width=pxW+"px"; sl.style.height="1.5px"; }
-      else{ sl.style.top="0"; sl.style.left=((snapAt.mm+off)*s)+"px"; sl.style.height=pxH+"px"; sl.style.width="1.5px"; }
+      if(sp.axis==='z'){ sl.style.left="0"; sl.style.top=((S.H-sp.mm-off)*s)+"px"; sl.style.width=pxW+"px"; sl.style.height="1.5px"; }
+      else{ sl.style.top="0"; sl.style.left=((sp.mm+off)*s)+"px"; sl.style.height=pxH+"px"; sl.style.width="1.5px"; }
       stage.appendChild(sl);
-    }
+    });
+    drawGuides(s, pxW, pxH);
+    drawRulers(s, pxW, pxH);
     edge((pxW/2)-18, pxH+10, S.W+" mm");
-    edge(-54, pxH/2, S.H+" mm");
 
-    renderLists(); renderSummary(); renderJSON(); liveMaybe();
+    renderLists(); renderSummary(); renderJSON(); liveMaybe(); histSync();
     $("kv").innerHTML="niş <b>"+S.W+"×"+S.H+"</b> mm · derinlik <b>"+S.depth+"</b> · kalınlık <b>"+S.thk+"</b>"
                      +" · <b>"+S.modules.length+"</b> modül";
 
@@ -602,6 +703,7 @@
       var ed=editable(o), t=S.thk;
       var d=document.createElement("div");
       d.className="sep "+axis+(isSel(o)?" sel":"")+(ed?"":" lk");
+      d.__o=o; d.__m=m;                        // sağ tık menüsü için model referansı
       var b=itemBox(o); place(d,m,b);
       var cx,cy,ea,eb;
       if(axis==='v'){ cx=PX(m,o.x); cy=PY(m,(o.z0+o.z1)/2); ea=[PX(m,o.x),PY(m,o.z0)]; eb=[PX(m,o.x),PY(m,o.z1)]; }
@@ -619,6 +721,7 @@
       var ed=editable(o);
       var d=document.createElement("div");
       d.className=(kind==='b'?"back":"door")+(isSel(o)?" sel":"")+(ed?"":" lk");
+      d.__o=o; d.__m=m;                        // sağ tık menüsü için model referansı
       place(d,m,{x0:o.x0,x1:o.x1,z0:o.z0,z1:o.z1});
       d.addEventListener("pointerdown", function(ev){ startDrag(ev,'r',o,'move',m); });
       if(kind==='k' && o.hinge){
@@ -645,7 +748,7 @@
       stage.appendChild(d);
       if(dim) return;
       var n=m.verticals.length+m.horizontals.length+m.backs.length;
-      var tab=document.createElement("div"); tab.className="modtab";
+      var tab=document.createElement("div"); tab.className="modtab"; tab.__mod=m;
       tab.style.left=PX(m,0)+"px"; tab.style.top=(PY(m,m.h)-2)+"px";
       tab.textContent=(m.locked?"🔒 ":"")+(m.name||"Modül")+" · "+m.w+"×"+m.h+" · "+n+" parça"
                      +(m.doors.length?" · "+m.doors.length+" kapak":"")+(m.carcass?" · gövdeli":"");
@@ -671,6 +774,150 @@
     }
   }
 
+  // ========================= CETVEL + KILAVUZLAR =========================
+  // Adım, en küçük çizgi ~8px'in altına düşmeyecek şekilde seçilir.
+  function rulerStep(s){
+    var steps=[10,20,50,100,200,500,1000];
+    for(var i=0;i<steps.length;i++) if(steps[i]*s>=8) return steps[i];
+    return 1000;
+  }
+  function drawRulers(s,pxW,pxH){
+    var rx=$("rulX"), rz=$("rulZ");
+    rx.style.width=pxW+"px"; rz.style.height=pxH+"px";
+    rx.innerHTML=""; rz.innerHTML="";
+    var st=rulerStep(s), lab=st*(st*s<34?5:1);       // etiketler seyrek, çizgiler sık
+    for(var v=0; v<=S.W+0.5; v+=st){
+      var big=(v%lab===0);
+      var t=document.createElement("div"); t.className="tick";
+      t.style.left=(v*s)+"px"; t.style.height=(big?10:5)+"px";
+      rx.appendChild(t);
+      if(big){ var l=document.createElement("div"); l.className="rlab";
+               l.style.left=(v*s)+"px"; l.textContent=v; rx.appendChild(l); }
+    }
+    for(var w=0; w<=S.H+0.5; w+=st){
+      var big2=(w%lab===0);
+      var t2=document.createElement("div"); t2.className="tick";
+      t2.style.top=((S.H-w)*s)+"px"; t2.style.width=(big2?10:5)+"px";
+      rz.appendChild(t2);
+      if(big2){ var l2=document.createElement("div"); l2.className="rlab";
+                l2.style.top=((S.H-w)*s)+"px"; l2.textContent=w; rz.appendChild(l2); }
+    }
+    // kılavuz işaretleri: cetvelde ölçüsüyle görünür, tıklanınca değer girilir
+    gmark(rx,'x',s); gmark(rz,'z',s);
+  }
+  function gmark(host,axis,s){
+    S.guides[axis].forEach(function(v,i){
+      var pos = axis==='x' ? (v*s) : ((S.H-v)*s);
+      var mk=document.createElement("div"); mk.className="gmark";
+      var lb=document.createElement("div"); lb.className="gval"; lb.textContent=v;
+      lb.title="Ölçü gir";
+      if(axis==='x'){ mk.style.left=pos+"px"; lb.style.left=pos+"px"; }
+      else{ mk.style.top=pos+"px"; lb.style.top=pos+"px"; }
+      var open=function(ev){ ev.preventDefault(); ev.stopPropagation(); openGuideEditor(axis,i); };
+      mk.addEventListener("pointerdown",open); lb.addEventListener("pointerdown",open);
+      host.appendChild(mk); host.appendChild(lb);
+    });
+  }
+
+  // ---- kılavuza sayısal ölçü girişi (cetvel üzerinden) ----
+  var gedit=null;
+  function closeGuideEditor(){ if(!gedit) return; var g=gedit; gedit=null; g.el.remove(); }
+  function openGuideEditor(axis, idx, mmDefault){
+    closeGuideEditor();
+    var s=scale(), max=(axis==='x'?S.W:S.H);
+    var v = (idx!=null) ? S.guides[axis][idx] : Math.round(clamp(mmDefault||0,0,max));
+    var inp=document.createElement("input");
+    inp.type="number"; inp.className="gedit"; inp.value=v; inp.step=10; inp.min=0; inp.max=max;
+    inp.title=(idx!=null?"Kılavuz ölçüsü":"Yeni kılavuz")+" (mm) — Enter: uygula, Esc: vazgeç";
+    if(axis==='x'){ inp.style.left=(v*s)+"px"; inp.style.top="-27px"; inp.style.transform="translateX(-50%)"; }
+    else{ inp.style.top=((S.H-v)*s)+"px"; inp.style.left="-24px"; inp.style.transform="translateY(-50%)"; }
+    wrap.appendChild(inp);
+    gedit={el:inp, axis:axis, idx:idx};
+    inp.focus(); inp.select();
+    inp.addEventListener("keydown", function(e){
+      e.stopPropagation();                       // Del/Ctrl+C gibi genel kısayollara düşmesin
+      if(e.key==="Enter") commitGuideEditor();
+      else if(e.key==="Escape") closeGuideEditor();
+    });
+    inp.addEventListener("blur", commitGuideEditor);
+  }
+  function commitGuideEditor(){
+    if(!gedit) return;
+    var g=gedit; gedit=null;                     // blur ile yeniden girmeyi engelle
+    var v=parseFloat(g.el.value); g.el.remove();
+    if(!isNaN(v)){
+      v=Math.round(clamp(v, 0, g.axis==='x'?S.W:S.H));
+      if(g.idx!=null) S.guides[g.axis][g.idx]=v; else S.guides[g.axis].push(v);
+    }
+    render();
+  }
+  function drawGuides(s,pxW,pxH){
+    S.guides.x.forEach(function(v,i){
+      var d=document.createElement("div"); d.className="guide x";
+      d.style.left=(v*s)+"px"; d.title=v+" mm — sürükle · çift tık: ölçü gir · sağ tık: sil";
+      d.addEventListener("pointerdown", function(ev){ startGuideDrag(ev,'x',i); });
+      d.addEventListener("dblclick", function(ev){ ev.stopPropagation(); openGuideEditor('x',i); });
+      stage.appendChild(d);
+    });
+    S.guides.z.forEach(function(v,i){
+      var d=document.createElement("div"); d.className="guide z";
+      d.style.top=((S.H-v)*s)+"px"; d.title=v+" mm — sürükle · çift tık: ölçü gir · sağ tık: sil";
+      d.addEventListener("pointerdown", function(ev){ startGuideDrag(ev,'z',i); });
+      d.addEventListener("dblclick", function(ev){ ev.stopPropagation(); openGuideEditor('z',i); });
+      stage.appendChild(d);
+    });
+  }
+  var gdrag=null;
+  function startGuideDrag(ev,axis,i){
+    ev.preventDefault(); ev.stopPropagation();
+    if(ev.button===2){ S.guides[axis].splice(i,1); render(); return; }
+    gdrag={axis:axis, i:i};
+    window.addEventListener("pointermove", onGuideMove);
+    window.addEventListener("pointerup", onGuideUp);
+  }
+  function onGuideMove(ev){
+    if(!gdrag) return;
+    var s=scale(), r=stage.getBoundingClientRect();
+    var v = gdrag.axis==='x' ? (ev.clientX-r.left)/s : S.H-(ev.clientY-r.top)/s;
+    S.guides[gdrag.axis][gdrag.i] = Math.round(clamp(v, 0, gdrag.axis==='x'?S.W:S.H));
+    render();
+  }
+  function onGuideUp(){
+    gdrag=null;
+    window.removeEventListener("pointermove", onGuideMove);
+    window.removeEventListener("pointerup", onGuideUp);
+    render();
+  }
+  // cetvelden sürükleyerek yeni kılavuz çek
+  function rulerGrab(el,axis){
+    el.addEventListener("pointerdown", function(ev){
+      ev.preventDefault();
+      var s=scale(), r=stage.getBoundingClientRect();
+      var v = axis==='x' ? (ev.clientX-r.left)/s : S.H-(ev.clientY-r.top)/s;
+      S.guides[axis].push(Math.round(clamp(v, 0, axis==='x'?S.W:S.H)));
+      render();
+      startGuideDrag(ev, axis, S.guides[axis].length-1);
+    });
+  }
+  rulerGrab($("rulX"),'x'); rulerGrab($("rulZ"),'z');
+  // cetvele sağ tık: ölçü girerek kılavuz ekle
+  [["rulX",'x'],["rulZ",'z']].forEach(function(p){
+    $(p[0]).addEventListener("contextmenu", function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var s=scale(), r=stage.getBoundingClientRect();
+      var at = p[1]==='x' ? (ev.clientX-r.left)/s : S.H-(ev.clientY-r.top)/s;
+      ctxOpen(ev.clientX, ev.clientY, [
+        {title:(p[1]==='x'?"Dikey":"Yatay")+" kılavuz"},
+        {label:"Ölçü girerek ekle…", fn:function(){ openGuideEditor(p[1], null, at); }},
+        {label:"Buraya ekle ("+Math.round(at)+" mm)", fn:function(){
+          S.guides[p[1]].push(Math.round(clamp(at,0,p[1]==='x'?S.W:S.H))); render(); }},
+        "-",
+        {label:"Bu eksendeki kılavuzları sil", disabled:!S.guides[p[1]].length,
+         fn:function(){ S.guides[p[1]]=[]; render(); }}
+      ]);
+    });
+  });
+
   // ========================= SÜRÜKLEME =========================
   // Parçalar modülün LOKAL uzayında sürüklenir (işaretçi konumundan origin çıkarılır).
   function startDrag(ev,axis,o,mode,m){
@@ -693,52 +940,57 @@
     if(!drag) return;
     var s=scale(), r=stage.getBoundingClientRect(), m=drag.m, o=drag.obj;
     var mmx=(ev.clientX-r.left)/s-(m?m.x:0), mmz=S.H-(ev.clientY-r.top)/s-(m?m.z:0);
-    var tol=10/s; snapAt=null;
-    var sn=function(a){ if(a.hit!==null) snapAt={axis:a.ax, mm:a.hit, m:m}; };
+    var tol=snapTol(s); snaps=[];
+    // Çizgi YALNIZ uygulanan değer hedefe birebir oturduğunda çizilir.
+    var mark=function(axis,res,applied){ if(res.hit!==null && applied===res.v) addSnap(axis,res.hit,m); };
 
     var L=m?limits(m):null;                    // parçalar niş içinde serbest
     if(drag.axis==='v'){
-      if(drag.mode==='move'){ o.x=Math.round(clamp(mmx, L.x0+S.thk/2, L.x1-S.thk/2)); }
-      else{
-        var v1=snap(mmz, zTargets(m), tol); v1.ax='z';
-        if(drag.mode==='a'){ o.z0=clamp(v1.v,L.z0,o.z1-5); if(o.z0===v1.v) sn(v1); }
-        else{ o.z1=clamp(v1.v,o.z0+5,L.z1); if(o.z1===v1.v) sn(v1); }
+      if(drag.mode==='move'){
+        var tv=moveTX(m,o), vm=snapPart(mmx, S.thk/2, tv.c, tv.f, tol);
+        o.x=clamp(vm.v, L.x0+S.thk/2, L.x1-S.thk/2); mark('x',vm,o.x);
+      }else{
+        var v1=snap(mmz, zTargets(m), tol);
+        if(drag.mode==='a') o.z0=clamp(v1.v,L.z0,o.z1-5); else o.z1=clamp(v1.v,o.z0+5,L.z1);
+        mark('z',v1, drag.mode==='a'?o.z0:o.z1);
       }
     }else if(drag.axis==='h'){
-      if(drag.mode==='move'){ o.z=Math.round(clamp(mmz, L.z0+S.thk/2, L.z1-S.thk/2)); }
-      else{
-        var h1=snap(mmx, xTargets(m), tol); h1.ax='x';
-        if(drag.mode==='a'){ o.x0=clamp(h1.v,L.x0,o.x1-5); if(o.x0===h1.v) sn(h1); }
-        else{ o.x1=clamp(h1.v,o.x0+5,L.x1); if(o.x1===h1.v) sn(h1); }
-      }
-    }else if(drag.axis==='m'){
-      var nb=nicheInner();
       if(drag.mode==='move'){
-        o.x=Math.round(clamp(mmx-drag.dx, 0, S.W-o.w));
-        o.z=Math.round(clamp(mmz-drag.dz, 0, S.H-o.h));
-      }else if(drag.mode==='x0'){ var nx=Math.round(clamp(mmx,0,o.x+o.w-100)); o.w+=o.x-nx; o.x=nx; }
-      else if(drag.mode==='x1'){ o.w=Math.round(clamp(mmx-o.x,100,S.W-o.x)); }
-      else if(drag.mode==='z0'){ var nz=Math.round(clamp(mmz,0,o.z+o.h-100)); o.h+=o.z-nz; o.z=nz; }
-      else { o.h=Math.round(clamp(mmz-o.z,100,S.H-o.z)); }
+        var th=moveTZ(m,o), hm=snapPart(mmz, S.thk/2, th.c, th.f, tol);
+        o.z=clamp(hm.v, L.z0+S.thk/2, L.z1-S.thk/2); mark('z',hm,o.z);
+      }else{
+        var h1=snap(mmx, xTargets(m), tol);
+        if(drag.mode==='a') o.x0=clamp(h1.v,L.x0,o.x1-5); else o.x1=clamp(h1.v,o.x0+5,L.x1);
+        mark('x',h1, drag.mode==='a'?o.x0:o.x1);
+      }
+    }else if(drag.axis==='m'){                 // modül taşıma — dünya koordinatında
+      var mx=snapSpan(mmx-drag.dx, o.w, worldTX(o), tol);
+      var mz=snapSpan(mmz-drag.dz, o.h, worldTZ(o), tol);
+      o.x=clamp(mx.v, 0, S.W-o.w); if(mx.hit!==null && o.x===mx.v) addSnap('x',mx.hit,null);
+      o.z=clamp(mz.v, 0, S.H-o.h); if(mz.hit!==null && o.z===mz.v) addSnap('z',mz.hit,null);
     }else{                                     // 'r' — arkalık/kapak
       if(drag.mode==='move'){
         var w=o.x1-o.x0, hh=o.z1-o.z0;
-        var ax=Math.round(clamp(mmx-drag.dx,L.x0,L.x1-w)), az=Math.round(clamp(mmz-drag.dz,L.z0,L.z1-hh));
+        var rx=snapSpan(mmx-drag.dx, w,  xFaces(m), tol);
+        var rz=snapSpan(mmz-drag.dz, hh, zFaces(m), tol);
+        var ax=clamp(rx.v,L.x0,L.x1-w), az=clamp(rz.v,L.z0,L.z1-hh);
         o.x0=ax; o.x1=ax+w; o.z0=az; o.z1=az+hh;
+        mark('x',rx,ax); mark('z',rz,az);
       }else if(drag.mode==='x0'||drag.mode==='x1'){
-        var r1=snap(mmx, xFaces(m), tol); r1.ax='x';
+        var r1=snap(mmx, xFaces(m), tol);
         if(drag.mode==='x0') o.x0=clamp(r1.v,L.x0,o.x1-20); else o.x1=clamp(r1.v,o.x0+20,L.x1);
-        if(o.x0===r1.v||o.x1===r1.v) sn(r1);
+        mark('x',r1, drag.mode==='x0'?o.x0:o.x1);
       }else{
-        var r2=snap(mmz, zFaces(m), tol); r2.ax='z';
+        var r2=snap(mmz, zFaces(m), tol);
         if(drag.mode==='z0') o.z0=clamp(r2.v,L.z0,o.z1-20); else o.z1=clamp(r2.v,o.z0+20,L.z1);
-        if(o.z0===r2.v||o.z1===r2.v) sn(r2);
+        mark('z',r2, drag.mode==='z0'?o.z0:o.z1);
       }
     }
     render();
   }
   function onUp(){
-    drag=null; snapAt=null;
+    drag=null; snaps=[];
+    clampAll();                                // önce parçalar nişin içine, sonra kutu onlara
     fitAll();                                  // sürükleme bittikten sonra ebatla (sürerken zıplamasın)
     S.modules.forEach(function(m){
       m.verticals.sort(function(a,b){return a.x-b.x;});
@@ -868,46 +1120,315 @@
     return out.length;
   }
 
-  // boş göze çift tık → kapak; boşluğa tek tık → seçimi bırak
-  stage.addEventListener("dblclick", function(ev){
-    if(ev.target!==stage || !focus) return;
+  // ========================= GERİ AL / İLERİ AL =========================
+  // S saf veridir; her commit noktasında serileştirilip karşılaştırılır. Sürükleme
+  // sürerken atlanır, yoksa her fare hareketi bir adım harcardı — tüm sürükleme tek adım.
+  // Seçim geçmişe girmez; odak yalnız geri yüklenmek üzere adımla birlikte saklanır.
+  var UNDO_MAX=10;
+  var hist=[], future=[], last=null, lastF=-1, histLock=false;
+  function stateStr(){ return JSON.stringify(S); }
+  function histSync(){
+    if(histLock || drag || gdrag) return;
+    var cur=stateStr(), f=S.modules.indexOf(focus);
+    if(last===null){ last=cur; lastF=f; return; }
+    if(cur===last){ lastF=f; return; }           // yalnız odak/seçim değiştiyse adım yazma
+    hist.push({s:last, f:lastF});
+    if(hist.length>UNDO_MAX) hist.shift();
+    future.length=0;
+    last=cur; lastF=f;
+  }
+  function applyState(e){
+    histLock=true;
+    var o=JSON.parse(e.s);
+    Object.keys(o).forEach(function(k){ S[k]=o[k]; });
+    focus = (e.f>=0) ? (S.modules[e.f]||null) : null;
+    sel=null; msel=[];
+    last=e.s; lastF=e.f;
+    syncInputs(); render();
+    histLock=false;
+    updateHistBtns();
+  }
+  function undo(){
+    if(!hist.length){ toast("Geri alınacak adım yok"); return; }
+    future.push({s:last, f:S.modules.indexOf(focus)});
+    applyState(hist.pop());
+    toast("Geri alındı ("+hist.length+" adım kaldı)");
+  }
+  function redo(){
+    if(!future.length){ toast("İleri alınacak adım yok"); return; }
+    hist.push({s:last, f:S.modules.indexOf(focus)});
+    applyState(future.pop());
+    toast("İleri alındı");
+  }
+  function updateHistBtns(){
+    var u=$("undoBtn"), r=$("redoBtn");
+    if(u){ u.disabled=!hist.length; u.title="Geri al (Ctrl+Z) — "+hist.length+"/"+UNDO_MAX; }
+    if(r){ r.disabled=!future.length; r.title="İleri al (Ctrl+Shift+Z)"; }
+  }
+
+  // ========================= KOPYALA / YAPIŞTIR =========================
+  // Modül adları Blender'da koleksiyon adı oluyor → daima benzersiz tutulur.
+  function uniqueName(base){
+    var used=S.modules.map(function(m){ return m.name; });
+    if(used.indexOf(base)<0) return base;
+    var i=2; while(used.indexOf(base+"-"+i)>=0) i++;
+    return base+"-"+i;
+  }
+  function nextModName(){
+    var i=S.modules.length+1;
+    while(S.modules.some(function(m){ return m.name==="M"+i; })) i++;
+    return "M"+i;
+  }
+  var clip=null;                                   // {kind:'module'|'part', data, arr}
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+  function copySel(){
+    if(!sel){ toast("Önce bir şey seç"); return; }
+    if(S.modules.indexOf(sel)>=0){ clip={kind:'module', data:clone(sel)};
+      toast("Modül kopyalandı: "+(sel.name||"?")); return; }
+    if(!focus){ return; }
+    var k=kindIn(focus,sel);
+    if(!k){ toast("Kopyalanamadı"); return; }
+    clip={kind:'part', arr:k, data:clone(sel)};
+    toast(({verticals:"Dikey ayraç",horizontals:"Yatay raf",backs:"Arkalık",doors:"Kapak"})[k]+" kopyalandı");
+  }
+  function pasteClip(){
+    if(!clip){ toast("Pano boş"); return; }
+    if(clip.kind==='module'){
+      var m=clone(clip.data);
+      m.name=uniqueName((clip.data.name||"M")+"-kopya");
+      m.x=Math.round(clamp(m.x+40, 0, S.W)); m.z=Math.round(clamp(m.z+40, 0, S.H));
+      m.locked=false; m.hidden=false;
+      S.modules.push(m); pick(m,false); onUp();
+      toast("Yapıştırıldı: "+m.name);
+      return;
+    }
+    if(!focus){ toast("Parça yapıştırmak için bir modüle gir"); return; }
+    var o=clone(clip.data);
+    shiftItem(o, 40, -40);                         // üst üste binmesin
+    focus[clip.arr].push(o); pick(o,false); onUp();
+    toast("Parça yapıştırıldı");
+  }
+  function duplicateSel(){ copySel(); pasteClip(); }
+  function deleteSel(){
+    if(!sel){ return; }
+    var i=S.modules.indexOf(sel);
+    if(i>=0){ if(focus===sel) focus=null; S.modules.splice(i,1); clearSel(); render(); return; }
+    if(!focus) return;
+    var k=kindIn(focus,sel);
+    if(k){ focus[k].splice(focus[k].indexOf(sel),1); clearSel(); onUp(); }
+  }
+  document.addEventListener("keydown", function(ev){
+    if(/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target.tagName||""))) return;
+    var mod=ev.ctrlKey||ev.metaKey, k=ev.key.toLowerCase();
+    if(mod && k==="z"){ ev.preventDefault(); ev.shiftKey?redo():undo(); return; }
+    if(mod && k==="y"){ ev.preventDefault(); redo(); return; }
+    if(mod && ev.key.toLowerCase()==="c"){ ev.preventDefault(); copySel(); }
+    else if(mod && ev.key.toLowerCase()==="v"){ ev.preventDefault(); pasteClip(); }
+    else if(mod && ev.key.toLowerCase()==="d"){ ev.preventDefault(); duplicateSel(); }
+    else if(ev.key==="Delete"||ev.key==="Backspace"){ if(sel){ ev.preventDefault(); deleteSel(); } }
+  });
+
+  // ========================= SAĞ TIK MENÜSÜ =========================
+  function ctxClose(){ var e=$("ctxmenu"); if(e) e.remove(); }
+  document.addEventListener("pointerdown", function(ev){
+    var e=$("ctxmenu"); if(e && !e.contains(ev.target)) ctxClose();
+  }, true);
+  document.addEventListener("keydown", function(ev){ if(ev.key==="Escape") ctxClose(); });
+  function ctxOpen(px,py,items){
+    ctxClose();
+    var el=document.createElement("div"); el.className="ctx"; el.id="ctxmenu";
+    items.forEach(function(it){
+      if(it==="-"){ var s=document.createElement("div"); s.className="sep"; el.appendChild(s); return; }
+      if(it.title){ var t=document.createElement("div"); t.className="ttl"; t.textContent=it.title;
+                    el.appendChild(t); return; }
+      var b=document.createElement("button");
+      b.innerHTML=it.label+(it.key?'<span class="k">'+it.key+'</span>':"");
+      if(it.disabled) b.disabled=true;
+      else b.addEventListener("click", function(){ ctxClose(); it.fn(); });
+      el.appendChild(b);
+    });
+    document.body.appendChild(el);
+    var r=el.getBoundingClientRect();
+    el.style.left=Math.min(px, window.innerWidth-r.width-8)+"px";
+    el.style.top=Math.min(py, window.innerHeight-r.height-8)+"px";
+  }
+  // koordinattan modül bul (niş seviyesinde parçalar tıklama geçirmez)
+  function moduleAt(wx,wz){
+    for(var i=S.modules.length-1;i>=0;i--){
+      var m=S.modules[i];
+      if(m.hidden) continue;
+      if(wx>=m.x && wx<=m.x+m.w && wz>=m.z && wz<=m.z+m.h) return m;
+    }
+    return null;
+  }
+  var PART_TR={verticals:"Dikey ayraç", horizontals:"Yatay raf", backs:"Arkalık", doors:"Kapak"};
+  stage.addEventListener("contextmenu", function(ev){
+    ev.preventDefault();
     var s=scale(), r=stage.getBoundingClientRect();
-    var c=cellAt(focus, (ev.clientX-r.left)/s-focus.x, S.H-(ev.clientY-r.top)/s-focus.z);
+    var wx=(ev.clientX-r.left)/s, wz=S.H-(ev.clientY-r.top)/s;
+    var items=[];
+    var part=ev.target.__o, pm=ev.target.__m;
+    if(part && pm && editable(part)){
+      var k=kindIn(pm,part);
+      pick(part,false); render();
+      items.push({title:PART_TR[k]});
+      items.push({label:"Kopyala", key:"Ctrl+C", fn:copySel});
+      items.push({label:"Çoğalt", key:"Ctrl+D", fn:duplicateSel});
+      if(k==="verticals"||k==="horizontals")
+        items.push({label:"Kesiştiği yerlerden böl", fn:function(){
+          var n=splitSep(pm,part); clearSel(); onUp();
+          toast(n?n+" parçaya bölündü":"Kesişen ayraç yok"); }});
+      items.push("-");
+      items.push({label:"Sil", key:"Del", fn:deleteSel});
+      ctxOpen(ev.clientX, ev.clientY, items); return;
+    }
+    if(focus){
+      var c=cellAt(focus, wx-focus.x, wz-focus.z);
+      items.push({title:focus.name+" içi"});
+      items.push({label:"Bu göze kapak", key:"çift tık", disabled:!c,
+                  fn:function(){ addDoorAt(focus,c); }});
+      items.push({label:"Dikey ayraç ekle", fn:function(){ $("addV").click(); }});
+      items.push({label:"Yatay raf ekle", fn:function(){ $("addH").click(); }});
+      items.push({label:"Arkalık ekle", fn:function(){ $("addBack").click(); }});
+      items.push("-");
+      items.push({label:"Yapıştır", key:"Ctrl+V", disabled:!clip||clip.kind!=='part', fn:pasteClip});
+      items.push({label:"Seçilenleri modüle ayır", disabled:!msel.length, fn:function(){ $("addMod").click(); }});
+      items.push("-");
+      items.push({label:focus.carcass?"Gövdeyi kaldır":"Kendi gövdesini ekle", fn:function(){
+        focus.carcass=!focus.carcass; onUp(); }});
+      items.push({label:"Modülden çık", key:"Esc", fn:exitModule});
+      ctxOpen(ev.clientX, ev.clientY, items); return;
+    }
+    var m=ev.target.__mod || moduleAt(wx,wz);    // etiketin kendisi kutunun dışında kalıyor
+    if(m){
+      pick(m,false); render();
+      items.push({title:m.name||"Modül"});
+      items.push({label:"İçine gir", key:"çift tık", disabled:m.locked||m.hidden,
+                  fn:function(){ enterModule(m); }});
+      items.push({label:"Kopyala", key:"Ctrl+C", fn:copySel});
+      items.push({label:"Çoğalt", key:"Ctrl+D", fn:duplicateSel});
+      items.push("-");
+      items.push({label:m.carcass?"Gövdeyi kaldır":"Kendi gövdesini ekle", fn:function(){
+        m.carcass=!m.carcass; pick(m,false); onUp(); }});
+      items.push({label:m.locked?"Kilidi aç":"Kilitle", fn:function(){
+        m.locked=!m.locked; if(m.locked&&focus===m) focus=null; clearSel(); render(); }});
+      items.push({label:m.hidden?"Göster":"Çizimde gizle", fn:function(){
+        m.hidden=!m.hidden; if(m.hidden&&focus===m) focus=null; clearSel(); render(); }});
+      items.push("-");
+      items.push({label:"Sil", key:"Del", fn:deleteSel});
+    }else{
+      items.push({title:"Niş"});
+      items.push({label:"Modül ekle", fn:function(){ $("addMod").click(); }});
+      items.push({label:"Yapıştır", key:"Ctrl+V", disabled:!clip||clip.kind!=='module', fn:pasteClip});
+      items.push("-");
+      items.push({label:"Buraya dikey kılavuz", fn:function(){
+        S.guides.x.push(Math.round(clamp(wx,0,S.W))); render(); }});
+      items.push({label:"Buraya yatay kılavuz", fn:function(){
+        S.guides.z.push(Math.round(clamp(wz,0,S.H))); render(); }});
+      items.push({label:"Kılavuzları temizle", disabled:!(S.guides.x.length+S.guides.z.length),
+                  fn:function(){ S.guides={x:[],z:[]}; render(); }});
+    }
+    ctxOpen(ev.clientX, ev.clientY, items);
+  });
+
+  // boş göze çift tık → kapak. Arkalık/gövde/çerçeve tıklamayı yutabildiği için
+  // bu "arka plan" öğeleri de boş alan sayılır.
+  function isBackdrop(t){
+    return t===stage || t.classList.contains("back") || t.classList.contains("panel")
+        || t.classList.contains("modcar") || t.classList.contains("mod");
+  }
+  stage.addEventListener("dblclick", function(ev){
+    if(!isBackdrop(ev.target)) return;
+    var s=scale(), r=stage.getBoundingClientRect();
+    var wx=(ev.clientX-r.left)/s, wz=S.H-(ev.clientY-r.top)/s;
+    if(!focus){                                    // niş seviyesi: altındaki modüle gir
+      var m=moduleAt(wx,wz);
+      if(m) enterModule(m);
+      return;
+    }
+    var c=cellAt(focus, wx-focus.x, wz-focus.z);
     if(c) addDoorAt(focus,c);
+    else toast("Burada boş göz yok");
   });
   stage.addEventListener("pointerdown", function(ev){
     if(ev.target===stage && !ev.shiftKey && (sel||msel.length)){ clearSel(); render(); }
   });
 
   // ========================= LİSTELER =========================
+  // Kartlar ağaç: modüller en üstte, parçaları (dikey/yatay/arkalık/kapak) bir alt
+  // hiyerarşide. Açık düğüm = odaklı modül, yani ağaç ile tuvaldeki odak aynı şey.
+  var SUBS=[["verticals","Dikey ayraçlar","v",rowV,"addV"],
+            ["horizontals","Yatay raflar","h",rowH,"addH"],
+            ["backs","Arkalıklar","b",rowB,"addBack"],
+            ["doors","Kapaklar","k",rowK,"addDoor"]];
   function renderLists(){
-    var m=focus;
-    var lists=[["mlist","mcount",S.modules,rowM,"Henüz modül yok","cardM"],
-               ["vlist","vcount",m?m.verticals:[],rowV,m?"Dikey ayraç yok":"— modüle gir","cardV"],
-               ["hlist","hcount",m?m.horizontals:[],rowH,m?"Yatay ayraç yok":"— modüle gir","cardH"],
-               ["blist","bcount",m?m.backs:[],rowB,m?"Arkalık yok":"— modüle gir","cardB"],
-               ["klist","kcount",m?m.doors:[],rowK,m?"Kapak yok":"— modüle gir","cardK"]];
-    lists.forEach(function(L){
-      var el=$(L[0]), arr=L[2];
-      $(L[1]).textContent=arr.length;
-      el.innerHTML = arr.length ? "" : '<div class="empty">'+L[4]+'</div>';
-      arr.forEach(function(o){ el.appendChild(L[3](o)); });
-      $(L[5]).classList.toggle("hi", !!(sel && arr.indexOf(sel)>=0));
+    var host=$("mlist");
+    $("mcount").textContent=S.modules.length;
+    $("cardM").classList.toggle("hi", !!(sel && S.modules.indexOf(sel)>=0));
+    host.innerHTML="";
+    if(!S.modules.length){
+      host.innerHTML='<div class="empty">Henüz modül yok — <b>Modül ekle</b> ile başla</div>';
+      renderCrumb(); return;
+    }
+    S.modules.forEach(function(m){
+      var open=(m===focus);
+      var node=document.createElement("div"); node.className="node"+(open?" open":"");
+      var head=rowM(m);
+      var car=document.createElement("button"); car.className="caret";
+      car.innerHTML=open?"&#9662;":"&#9656;";
+      car.title=open?"Kapat":"İçine gir";
+      car.addEventListener("click", function(){ open?exitModule():enterModule(m); });
+      head.insertBefore(car, head.firstChild);
+      node.appendChild(head);
+      if(open) SUBS.forEach(function(S4){
+        var arr=m[S4[0]];
+        var sub=document.createElement("div"); sub.className="sub";
+        var hd=document.createElement("div"); hd.className="subhd";
+        var dot=document.createElement("span"); dot.className="dot";
+        dot.style.background="var(--"+({v:"vsep",h:"hsep",b:"back",k:"door"})[S4[2]]+")";
+        hd.appendChild(dot);
+        hd.appendChild(document.createTextNode(S4[1]));
+        var add=document.createElement("button"); add.className="add"; add.innerHTML="&#43;";
+        add.title=S4[1]+" ekle";
+        add.addEventListener("click", function(){ $(S4[4]).click(); });
+        var n=document.createElement("span"); n.className="n"; n.textContent=arr.length;
+        hd.appendChild(n); hd.appendChild(add);
+        sub.appendChild(hd);
+        if(!arr.length){
+          var e=document.createElement("div"); e.className="empty"; e.textContent="—";
+          sub.appendChild(e);
+        }else{
+          var rows=document.createElement("div"); rows.className="rows";
+          arr.forEach(function(o){ rows.appendChild(S4[3](o)); });
+          sub.appendChild(rows);
+        }
+        node.appendChild(sub);
+      });
+      host.appendChild(node);
     });
     renderCrumb();
   }
   function renderCrumb(){
     var c=$("crumb");
     c.innerHTML="";
+    var mkHist=function(id,glyph,fn){
+      var b=document.createElement("button"); b.className="btn ghost"; b.id=id;
+      b.innerHTML=glyph; b.addEventListener("click",fn); return b;
+    };
+    c.appendChild(mkHist("undoBtn","&#8630;", undo));
+    c.appendChild(mkHist("redoBtn","&#8631;", redo));
     var t=document.createElement("span");
     if(!focus){
-      t.innerHTML="<b>Niş seviyesi</b> — modüller etiketinden taşınır/boyutlanır, içine girmek için <b>çift tık</b>";
-      c.appendChild(t); return;
+      t.innerHTML="<b>Niş seviyesi</b> — modüller etiketinden taşınır, içine girmek için <b>çift tık</b>";
+      c.appendChild(t);
+    }else{
+      t.innerHTML="Niş › <b>"+(focus.name||"Modül")+"</b> içi — parçalar bu modüle göre konumlanır";
+      c.appendChild(t);
+      var b=document.createElement("button"); b.className="btn ghost"; b.textContent="Modülden çık (Esc)";
+      b.addEventListener("click", exitModule); c.appendChild(b);
     }
-    t.innerHTML="Niş › <b>"+(focus.name||"Modül")+"</b> içi — parçalar bu modüle göre konumlanır";
-    c.appendChild(t);
-    var b=document.createElement("button"); b.className="btn ghost"; b.textContent="Modülden çık (Esc)";
-    b.addEventListener("click", exitModule); c.appendChild(b);
+    updateHistBtns();
   }
   function pickRow(row,o){
     row.addEventListener("pointerdown", function(ev){
@@ -1012,18 +1533,12 @@
     var wh=document.createElement("span"); wh.className="minfo";
     wh.textContent=o.w+"×"+o.h; wh.title="ebat içerikten türer";
     row.appendChild(wh);
-    var ck=document.createElement("label"); ck.className="ck"; ck.title="kendi gövdesi (yan/alt/üst panel)";
-    var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!o.carcass;
-    cb.addEventListener("change", function(){ o.carcass=cb.checked; commit(o); });
-    ck.appendChild(cb); row.appendChild(ck);
     row.appendChild(tglBtn(!!o.locked, "&#128274;", "&#128275;",
       o.locked?"Kilitli — açmak için tıkla":"Kilitle (taşıma ve düzenleme kapanır)",
       function(){ o.locked=!o.locked; if(o.locked && focus===o) focus=null; clearSel(); render(); }));
     row.appendChild(tglBtn(!o.hidden, "&#128065;", "&#128065;",
       o.hidden?"Gizli — göstermek için tıkla":"Çizimde gizle (dışa aktarım etkilenmez)",
       function(){ o.hidden=!o.hidden; if(o.hidden && focus===o) focus=null; clearSel(); render(); }));
-    if(!o.locked && !o.hidden)
-      row.appendChild(actBtn("&#9654;","Modülün içine gir",function(){ enterModule(o); }));
     row.appendChild(delBtn(function(){
       if(focus===o) focus=null;
       S.modules.splice(S.modules.indexOf(o),1); clearSel(); render();
@@ -1148,10 +1663,9 @@
 
   // ========================= PARAMETRELER =========================
   function clampAll(){
-    // parçalar yalnız NİŞ sınırına sıkıştırılır; modül kutusu sonradan fitAll() ile türer
+    // Yalnız PARÇALAR sıkıştırılır ve sınır NİŞ'tir. Modülün origin/ebadına dokunulmaz —
+    // o fitAll() ile içerikten türer; buraya karışmak geometriyi dünyada kaydırırdı.
     S.modules.forEach(function(m){
-      m.w=clamp(m.w,20,S.W); m.h=clamp(m.h,20,S.H);
-      m.x=clamp(m.x,0,S.W); m.z=clamp(m.z,0,S.H);
       var L=limits(m);
       m.verticals.forEach(function(v){
         v.x=clamp(v.x,L.x0,L.x1); v.z0=clamp(v.z0,L.z0,L.z1); v.z1=clamp(v.z1,v.z0+5,L.z1); });
@@ -1162,6 +1676,12 @@
         r.z0=clamp(r.z0,L.z0,L.z1); r.z1=clamp(r.z1,r.z0+20,L.z1);
       });
     });
+  }
+  function syncInputs(){
+    $("W").value=S.W; $("H").value=S.H; $("depth").value=S.depth; $("thk").value=S.thk;
+    $("frameT").value=S.frameT; $("backT").value=S.backT;
+    $("doorT").value=S.doorT; $("doorGap").value=S.doorGap;
+    $("outer").checked=S.outer; $("doorMode").value=S.doorMode; $("showDoors").checked=S.showDoors;
   }
   function bindNum(id,key){
     $(id).addEventListener("change", function(){
@@ -1267,10 +1787,7 @@
       m.verticals.sort(function(a,b){return a.x-b.x;});
       m.horizontals.sort(function(a,b){return a.z-b.z;});
     });
-    $("W").value=S.W; $("H").value=S.H; $("depth").value=S.depth; $("thk").value=S.thk;
-    $("frameT").value=S.frameT; $("backT").value=S.backT;
-    $("doorT").value=S.doorT; $("doorGap").value=S.doorGap;
-    $("outer").checked=S.outer; $("doorMode").value=S.doorMode; $("showDoors").checked=S.showDoors;
+    syncInputs();
     focus=null; clearSel(); render();
     var np=0; S.modules.forEach(function(m){ np+=allItems(m).length; });
     toast("İçe aktarıldı: "+S.modules.length+" modül, "+np+" parça");
