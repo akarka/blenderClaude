@@ -245,6 +245,10 @@
   .node .caret{border:none; background:transparent; color:var(--muted); cursor:pointer;
     font-size:10px; padding:2px 3px; flex:none; width:14px}
   .sub{border-top:1px dashed var(--field-line); padding:7px 8px 8px}
+  .subopt{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .subopt .chk{padding:0; font-size:11.5px; gap:6px}
+  .subopt .chk input{width:14px; height:14px; accent-color:var(--mod)}
+  .subopt .hint{margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--muted)}
   .sub + .sub{border-top-style:dotted}
   .subhd{display:flex; align-items:center; gap:6px; font-size:10px; text-transform:uppercase;
     letter-spacing:.06em; color:var(--muted); font-weight:650; margin-bottom:5px}
@@ -1381,6 +1385,19 @@
       car.addEventListener("click", function(){ open?exitModule():enterModule(m); });
       head.insertBefore(car, head.firstChild);
       node.appendChild(head);
+      if(open){                                // modül ayarları açık görünümün içinde
+        var opt=document.createElement("div"); opt.className="sub subopt";
+        var lb=document.createElement("label"); lb.className="chk";
+        lb.title="Modülü saran yan/alt/üst paneller — ebadı her yandan panel kalınlığı kadar büyütür";
+        var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!m.carcass;
+        cb.addEventListener("change", function(){ m.carcass=cb.checked; pick(m,false); onUp(); });
+        lb.appendChild(cb); lb.appendChild(document.createTextNode("Kendi gövdesi"));
+        opt.appendChild(lb);
+        var hint=document.createElement("span"); hint.className="hint";
+        hint.textContent=m.w+"×"+m.h+" mm";
+        opt.appendChild(hint);
+        node.appendChild(opt);
+      }
       if(open) SUBS.forEach(function(S4){
         var arr=m[S4[0]];
         var sub=document.createElement("div"); sub.className="sub";
