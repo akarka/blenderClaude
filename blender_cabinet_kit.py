@@ -31,6 +31,10 @@ FLAT_COLL     = "Cut_Layout_Flat"      # yere yatık dizilim
 CONTEXT_COLL  = "Target_Space"         # sabit hedef hacim (hol sağ duvarı)
 WOOD_MAT      = "Wood_Panel"
 WOOD_RGBA     = (0.55, 0.33, 0.17, 1.0)
+# tasarım aracındaki renklerle eşleşsin diye ayrı malzemeler (arkalık yeşil, kapak mor)
+CASE_RGBA     = (0.62, 0.45, 0.28, 1.0)   # modül gövdesi (yan/alt/üst panel)
+BACK_RGBA     = (0.37, 0.48, 0.39, 1.0)   # arkalık
+DOOR_RGBA     = (0.49, 0.42, 0.66, 1.0)   # kapak
 MM = 0.001                              # mm -> m
 
 # Sabit hedef hacim — fotoğraftaki küçük holün SAĞ duvarındaki iş alanı.
@@ -75,18 +79,25 @@ def _wood():
         m.diffuse_color = WOOD_RGBA
     return m
 
-def _coll(name, fresh=False):
+def _wipe_coll(c):
+    """Koleksiyonu objeleri ve ALT koleksiyonlarıyla birlikte siler (öksüz mesh bırakmaz)."""
+    for ch in list(c.children):
+        _wipe_coll(ch)
+    for o in list(c.objects):
+        me = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        if me and me.users == 0:
+            bpy.data.meshes.remove(me)
+    bpy.data.collections.remove(c)
+
+def _coll(name, fresh=False, parent=None):
+    """Koleksiyon getir/yarat. parent verilirse onun altına, yoksa sahne köküne bağlanır."""
     c = bpy.data.collections.get(name)
     if c and fresh:
-        for o in list(c.objects):
-            me = o.data
-            bpy.data.objects.remove(o, do_unlink=True)
-            if me and me.users == 0:
-                bpy.data.meshes.remove(me)
-        bpy.data.collections.remove(c); c = None
+        _wipe_coll(c); c = None
     if c is None:
         c = bpy.data.collections.new(name)
-        bpy.context.scene.collection.children.link(c)
+        (parent or bpy.context.scene.collection).children.link(c)
     return c
 
 def _box(coll, mat, name, x0, x1, y0, y1, z0, z1):
@@ -185,13 +196,91 @@ def load_layout(path=None):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
+def _params(L):
+    """Layout'un ortak ölçülerini çöz. Derinlik ekseni konvansiyonu:
+    Y=0 ön yüz (koridor), Y=D arka duvar. Parçalar ARKADA hizalı, öne doğru uzar.
+    Arkalık varsa gövdenin arka hizası back_plane'e (D - arkalık) çekilir — yoksa
+    arkalık duvarın içine girerdi."""
+    P = L.get("params", {})
+    D = float(P.get("depth", 300.0))
+    t = float(P.get("thickness", 18.0))
+    bp = float(P.get("back_plane", D))                 # gövdenin arka hizası
+    bt = float(P.get("back_thickness", max(0.0, D - bp)))
+    return {
+        "W": float(L["niche"]["W"]), "H": float(L["niche"]["H"]),
+        "D": D, "t": t, "back_plane": bp, "back_t": bt,
+        "frame_t": float(P.get("frame_thickness", t)),
+        "outer": bool(P.get("outer_frame", True)),
+        "door_t": float(P.get("door_thickness", t)),
+        "door_mode": P.get("door_mode", "overlay"),
+    }
+
+def _build_parts(coll, mat, pfx, items, kind, P, ox=0.0, oz=0.0, out=None):
+    """Bir parça listesini kur. ox/oz modül origin'i (lokal → dünya koordinatı)."""
+    t = P["t"]; bp = P["back_plane"]; D = P["D"]
+    out = out if out is not None else []
+    if kind == "verticals":
+        for i, v in enumerate(sorted(items, key=lambda a: a["x"]), 1):
+            dv = float(v.get("depth", bp)); n = "%sVsep_%d" % (pfx, i)
+            _box(coll, mat, n, ox+v["x"]-t/2, ox+v["x"]+t/2, bp-dv, bp, oz+v["z0"], oz+v["z1"])
+            out.append((n, float(v["z1"])-float(v["z0"])))
+    elif kind == "horizontals":
+        for i, h in enumerate(sorted(items, key=lambda a: a["z"]), 1):
+            dh = float(h.get("depth", bp)); n = "%sShelf_%d" % (pfx, i)
+            _box(coll, mat, n, ox+h["x0"], ox+h["x1"], bp-dh, bp, oz+h["z"]-t/2, oz+h["z"]+t/2)
+            out.append((n, float(h["x1"])-float(h["x0"])))
+    elif kind == "backs":
+        for i, b in enumerate(items, 1):                # arkalık duvara dayanır: back_plane .. D
+            n = "%sBack_%d" % (pfx, i)
+            _box(coll, mat, n, ox+b["x0"], ox+b["x1"], bp, max(D, bp+P["back_t"]),
+                 oz+b["z0"], oz+b["z1"])
+            out.append((n, float(b["x1"])-float(b["x0"])))
+    elif kind == "doors":
+        dt = P["door_t"]
+        y0, y1 = (0.0, dt) if P["door_mode"] == "inset" else (-dt, 0.0)
+        for i, d in enumerate(items, 1):                # tam örtü öne taşar, gömme niş içine girer
+            n = "%sDoor_%d" % (pfx, i)
+            _box(coll, mat, n, ox+d["x0"], ox+d["x1"], y0, y1, oz+d["z0"], oz+d["z1"])
+            out.append((n, float(d["x1"])-float(d["x0"])))
+    return out
+
+def _build_module(parent, m, P, prefix, idx):
+    """Bir modülü KENDİ alt koleksiyonunda kurar. Üye koordinatları modüle görelidir;
+    origin (x,z) burada dünya koordinatına çevrilir."""
+    name = str(m.get("name") or "M%d" % idx)
+    cname = prefix + name
+    coll = _coll(cname, fresh=True, parent=parent)
+    pfx = cname + "_"
+    ox, oz = float(m.get("x", 0.0)), float(m.get("z", 0.0))
+    mw, mh = float(m["w"]), float(m["h"])
+    t = P["t"]; bp = P["back_plane"]
+    panels = []
+    if m.get("carcass"):
+        # gövde derinliği en derin üyeyi kapsasın
+        ds = [float(o.get("depth", bp)) for o in (m.get("verticals", []) + m.get("horizontals", []))]
+        cd = max(ds) if ds else bp
+        cm = _flat_mat("Case_Panel", CASE_RGBA)
+        for n, x0, x1, z0, z1 in (("Case_L", 0, t, 0, mh), ("Case_R", mw-t, mw, 0, mh),
+                                  ("Case_B", t, mw-t, 0, t), ("Case_T", t, mw-t, mh-t, mh)):
+            if x1 <= x0 or z1 <= z0:
+                continue
+            _box(coll, cm, pfx+n, ox+x0, ox+x1, bp-cd, bp, oz+z0, oz+z1)
+            panels.append((pfx+n, max(x1-x0, z1-z0)))
+    _build_parts(coll, _wood(), pfx, m.get("verticals", []), "verticals", P, ox, oz, panels)
+    _build_parts(coll, _wood(), pfx, m.get("horizontals", []), "horizontals", P, ox, oz, panels)
+    _build_parts(coll, _flat_mat("Back_Panel", BACK_RGBA), pfx, m.get("backs", []), "backs", P, ox, oz, panels)
+    _build_parts(coll, _flat_mat("Door_Panel", DOOR_RGBA), pfx, m.get("doors", []), "doors", P, ox, oz, panels)
+    return {"collection": cname, "objects": len(coll.objects), "panels": len(panels)}
+
 def import_layout(path=None, clear=True, context=True, plan=True, data=None, dest_coll=None, prefix=""):
-    """JSON'dan dik dolabı kurar. verticals {x,z0,z1}, horizontals {z,x0,x1},
-    params.outer_frame ve trim edilmiş uç ölçülerini kullanır.
+    """JSON'dan dik dolabı kurar.
+    v4: `modules[]` varsa her modül KENDİ alt koleksiyonuna kurulur (üye koordinatları
+    modüle göreli, origin burada dünyaya çevrilir) — gövde, arkalık ve kapak dahil.
+    v1–v3: modül yoksa üst seviyedeki düz listelerden tek koleksiyon kurulur.
     context=True hedef hacmi (Target_Space), plan=True uç duvar+kapı boşluklarını kurar.
     data verilirse dosya yerine doğrudan o dict kullanılır (canlı güncelleme için).
     dest_coll verilirse dolap ASSEMBLY_COLL yerine o koleksiyona kurulur (örn. LIVE_COLL).
-    prefix verilirse obje adlarının başına eklenir (obje adları dosya-geneli benzersiz
+    prefix verilirse obje/koleksiyon adlarının başına eklenir (adlar dosya-geneli benzersiz
     olduğundan, ASSEMBLY_COLL ile aynı isimlerin .001'e düşmesini önler)."""
     L = data if data is not None else load_layout(path)
     if clear:
@@ -200,33 +289,35 @@ def import_layout(path=None, clear=True, context=True, plan=True, data=None, des
         build_context()
     if plan:
         build_plan()
-    W = float(L["niche"]["W"]); H = float(L["niche"]["H"])
-    D = float(L["params"]["depth"]); t = float(L["params"]["thickness"])
-    outer = bool(L["params"].get("outer_frame", True))
-    coll = _coll(dest_coll or ASSEMBLY_COLL, fresh=True); mat = _wood()
-    ix0 = t if outer else 0.0
-    ix1 = W - t if outer else W
+    P = _params(L)
+    W, H, ft = P["W"], P["H"], P["frame_t"]
+    coll = _coll(dest_coll or ASSEMBLY_COLL, fresh=True)
+    mat = _wood()
     panels = []
-    if outer:
-        _box(coll, mat, prefix+"Frame_L", 0, t, 0, D, 0, H);         panels.append((prefix+"Frame_L", H))
-        _box(coll, mat, prefix+"Frame_R", W-t, W, 0, D, 0, H);       panels.append((prefix+"Frame_R", H))
-        _box(coll, mat, prefix+"Frame_B", ix0, ix1, 0, D, 0, t);     panels.append((prefix+"Frame_B", ix1-ix0))
-        _box(coll, mat, prefix+"Frame_T", ix0, ix1, 0, D, H-t, H);   panels.append((prefix+"Frame_T", ix1-ix0))
-    # Derinlik referansı ARKA duvar (Y=D). Parçalar arkada hizalı, öne doğru uzar:
-    #   Y aralığı = (D - derinlik) .. D  → derin panel koridora (ön) taşar, sığ panel içeride kalır.
-    for i, v in enumerate(sorted(L["verticals"], key=lambda a: a["x"]), 1):
-        dv = float(v.get("depth", D))       # parça derinliği (yoksa global D)
-        name = prefix+"Vsep_%d" % i
-        _box(coll, mat, name, v["x"]-t/2, v["x"]+t/2, D-dv, D, v["z0"], v["z1"])
-        panels.append((name, v["z1"]-v["z0"]))
-    for i, h in enumerate(sorted(L["horizontals"], key=lambda a: a["z"]), 1):
-        dh = float(h.get("depth", D))       # parça derinliği (yoksa global D)
-        name = prefix+"Shelf_%d" % i
-        _box(coll, mat, name, h["x0"], h["x1"], D-dh, D, h["z"]-t/2, h["z"]+t/2)
-        panels.append((name, h["x1"]-h["x0"]))
+    if P["outer"]:                       # niş çerçevesi modüllerin dışında, üst koleksiyonda
+        ix0, ix1 = ft, W - ft
+        for n, x0, x1, z0, z1 in (("Frame_L", 0, ft, 0, H), ("Frame_R", W-ft, W, 0, H),
+                                  ("Frame_B", ix0, ix1, 0, ft), ("Frame_T", ix0, ix1, H-ft, H)):
+            _box(coll, mat, prefix+n, x0, x1, P["back_plane"]-P["D"], P["back_plane"], z0, z1)
+            panels.append((prefix+n, max(x1-x0, z1-z0)))
+    mods = L.get("modules") or []
+    built = []
+    if mods:
+        for i, m in enumerate(mods, 1):
+            # `hidden` yalnız tasarım aracının çizimini ilgilendirir; geometri burada
+            # yine kurulur — görünürlük Blender'ın kendi koleksiyon ayarlarıyla yönetilir.
+            built.append(_build_module(coll, m, P, prefix, i))
+    else:                                # v1–v3: düz listeler, dünya koordinatında
+        for k in ("verticals", "horizontals", "backs", "doors"):
+            _build_parts(coll, mat if k in ("verticals", "horizontals") else
+                         _flat_mat("Back_Panel" if k == "backs" else "Door_Panel",
+                                   BACK_RGBA if k == "backs" else DOOR_RGBA),
+                         prefix, L.get(k, []), k, P, out=panels)
     bpy.context.view_layer.update(); _undo("import_layout")
-    return {"source": os.path.basename(path or DEFAULT_JSON), "outer_frame": outer,
-            "panel_count": len(panels), "objects": len(coll.objects)}
+    return {"source": os.path.basename(path or DEFAULT_JSON), "version": L.get("version"),
+            "outer_frame": P["outer"], "back_plane": P["back_plane"],
+            "modules": built, "panel_count": len(panels) + sum(b["panels"] for b in built),
+            "objects": len(coll.all_objects)}
 
 def flatten(gap=60.0, y0=-700.0, sort=True, clear=True):
     """Dik dolabın panellerini yere yatık, yan yana kopyalar (Cut_Layout_Flat).
@@ -236,7 +327,7 @@ def flatten(gap=60.0, y0=-700.0, sort=True, clear=True):
         raise Exception("%s yok — önce import_layout() çağır." % ASSEMBLY_COLL)
     coll = _coll(FLAT_COLL, fresh=clear); mat = _wood()
     items = []
-    for o in src.objects:
+    for o in src.all_objects:         # all_objects → modül alt koleksiyonları da dahil
         a = _dims_mm(o)               # [kalınlık, derinlik, uzunluk]
         items.append((o.name, a[2], a[1], a[0]))
     if sort:
@@ -271,7 +362,7 @@ def summary():
     def pack(c):
         out = []
         if c:
-            for o in c.objects:
+            for o in c.all_objects:          # modül alt koleksiyonları dahil
                 s = _dims_mm(o)
                 out.append({"name": o.name, "length_mm": round(s[2]),
                             "depth_mm": round(s[1]), "thk_mm": round(s[0])})
@@ -280,7 +371,9 @@ def summary():
     f = bpy.data.collections.get(FLAT_COLL)
     ap = pack(a)
     area = sum(p["length_mm"] * p["depth_mm"] for p in ap) * 1e-6
-    return {"assembly": {"objects": len(ap), "panels": ap, "panel_area_m2": round(area, 3)},
+    mods = [c.name for c in (a.children if a else [])]
+    return {"assembly": {"objects": len(ap), "panels": ap, "panel_area_m2": round(area, 3),
+                         "modules": mods},
             "flat_present": f is not None,
             "context_present": bpy.data.collections.get(CONTEXT_COLL) is not None,
             "target_space": TARGET_SPACE,
