@@ -26,6 +26,7 @@ PROJECT_DIR = os.path.dirname(__file__) if "__file__" in globals() \
 DEFAULT_JSON = os.path.join(PROJECT_DIR, "panel_layout.json")
 
 ASSEMBLY_COLL = "Designed_Cabinet"     # dik kurulan dolap
+LIVE_COLL     = "Live_Preview"         # canlı güncelleme burayı kurar, Designed_Cabinet'a dokunmaz
 FLAT_COLL     = "Cut_Layout_Flat"      # yere yatık dizilim
 CONTEXT_COLL  = "Target_Space"         # sabit hedef hacim (hol sağ duvarı)
 WOOD_MAT      = "Wood_Panel"
@@ -184,11 +185,14 @@ def load_layout(path=None):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
-def import_layout(path=None, clear=True, context=True, plan=True, data=None):
+def import_layout(path=None, clear=True, context=True, plan=True, data=None, dest_coll=None, prefix=""):
     """JSON'dan dik dolabı kurar. verticals {x,z0,z1}, horizontals {z,x0,x1},
     params.outer_frame ve trim edilmiş uç ölçülerini kullanır.
     context=True hedef hacmi (Target_Space), plan=True uç duvar+kapı boşluklarını kurar.
-    data verilirse dosya yerine doğrudan o dict kullanılır (canlı güncelleme için)."""
+    data verilirse dosya yerine doğrudan o dict kullanılır (canlı güncelleme için).
+    dest_coll verilirse dolap ASSEMBLY_COLL yerine o koleksiyona kurulur (örn. LIVE_COLL).
+    prefix verilirse obje adlarının başına eklenir (obje adları dosya-geneli benzersiz
+    olduğundan, ASSEMBLY_COLL ile aynı isimlerin .001'e düşmesini önler)."""
     L = data if data is not None else load_layout(path)
     if clear:
         clear_scene()
@@ -199,25 +203,27 @@ def import_layout(path=None, clear=True, context=True, plan=True, data=None):
     W = float(L["niche"]["W"]); H = float(L["niche"]["H"])
     D = float(L["params"]["depth"]); t = float(L["params"]["thickness"])
     outer = bool(L["params"].get("outer_frame", True))
-    coll = _coll(ASSEMBLY_COLL, fresh=True); mat = _wood()
+    coll = _coll(dest_coll or ASSEMBLY_COLL, fresh=True); mat = _wood()
     ix0 = t if outer else 0.0
     ix1 = W - t if outer else W
     panels = []
     if outer:
-        _box(coll, mat, "Frame_L", 0, t, 0, D, 0, H);         panels.append(("Frame_L", H))
-        _box(coll, mat, "Frame_R", W-t, W, 0, D, 0, H);       panels.append(("Frame_R", H))
-        _box(coll, mat, "Frame_B", ix0, ix1, 0, D, 0, t);     panels.append(("Frame_B", ix1-ix0))
-        _box(coll, mat, "Frame_T", ix0, ix1, 0, D, H-t, H);   panels.append(("Frame_T", ix1-ix0))
+        _box(coll, mat, prefix+"Frame_L", 0, t, 0, D, 0, H);         panels.append((prefix+"Frame_L", H))
+        _box(coll, mat, prefix+"Frame_R", W-t, W, 0, D, 0, H);       panels.append((prefix+"Frame_R", H))
+        _box(coll, mat, prefix+"Frame_B", ix0, ix1, 0, D, 0, t);     panels.append((prefix+"Frame_B", ix1-ix0))
+        _box(coll, mat, prefix+"Frame_T", ix0, ix1, 0, D, H-t, H);   panels.append((prefix+"Frame_T", ix1-ix0))
     # Derinlik referansı ARKA duvar (Y=D). Parçalar arkada hizalı, öne doğru uzar:
     #   Y aralığı = (D - derinlik) .. D  → derin panel koridora (ön) taşar, sığ panel içeride kalır.
     for i, v in enumerate(sorted(L["verticals"], key=lambda a: a["x"]), 1):
         dv = float(v.get("depth", D))       # parça derinliği (yoksa global D)
-        _box(coll, mat, "Vsep_%d" % i, v["x"]-t/2, v["x"]+t/2, D-dv, D, v["z0"], v["z1"])
-        panels.append(("Vsep_%d" % i, v["z1"]-v["z0"]))
+        name = prefix+"Vsep_%d" % i
+        _box(coll, mat, name, v["x"]-t/2, v["x"]+t/2, D-dv, D, v["z0"], v["z1"])
+        panels.append((name, v["z1"]-v["z0"]))
     for i, h in enumerate(sorted(L["horizontals"], key=lambda a: a["z"]), 1):
         dh = float(h.get("depth", D))       # parça derinliği (yoksa global D)
-        _box(coll, mat, "Shelf_%d" % i, h["x0"], h["x1"], D-dh, D, h["z"]-t/2, h["z"]+t/2)
-        panels.append(("Shelf_%d" % i, h["x1"]-h["x0"]))
+        name = prefix+"Shelf_%d" % i
+        _box(coll, mat, name, h["x0"], h["x1"], D-dh, D, h["z"]-t/2, h["z"]+t/2)
+        panels.append((name, h["x1"]-h["x0"]))
     bpy.context.view_layer.update(); _undo("import_layout")
     return {"source": os.path.basename(path or DEFAULT_JSON), "outer_frame": outer,
             "panel_count": len(panels), "objects": len(coll.objects)}
@@ -284,7 +290,8 @@ def summary():
 # ================= CANLI GÜNCELLEME (yerel HTTP server) =================
 # Tarayıcıdaki tasarım aracı, her değişiklikte layout JSON'unu POST /layout ile gönderir.
 # bpy thread-safe olmadığından: server thread yalnız kuyruğa yazar; bir bpy.app.timers
-# geri çağrısı (ANA thread) kuyruğu boşaltıp import_layout(data=...) ile uygular.
+# geri çağrısı (ANA thread) kuyruğu boşaltıp import_layout(data=..., dest_coll=LIVE_COLL) ile
+# LIVE_COLL koleksiyonuna uygular — Designed_Cabinet (import_layout()/rebuild() çıktısı) korunur.
 # GET / → tasarım aracını (panel_separator_designer.html) da servis eder → aynı origin, CORS yok.
 _SRV = {"httpd": None, "thread": None, "timer": False, "port": None}
 _INBOX = []
@@ -339,7 +346,7 @@ def _drain_inbox():
             payload = _INBOX[-1]; _INBOX.clear()   # ara halleri atla, son hali kur
     if payload is not None:
         try:
-            import_layout(data=payload, clear=False, context=False, plan=False)
+            import_layout(data=payload, clear=False, context=False, plan=False, dest_coll=LIVE_COLL, prefix="Live_")
         except Exception as e:
             print("[cabinet_kit] canlı uygulama hatası:", e)
     return 0.12   # sn — timer devam etsin
