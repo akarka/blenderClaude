@@ -97,7 +97,7 @@
   .btn .g{font-family:var(--mono); font-weight:700; font-size:15px; line-height:1}
   :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 
-  .layout{display:grid; grid-template-columns:1fr 312px; gap:18px; align-items:start}
+  .layout{display:grid; grid-template-columns:1fr 366px; gap:18px; align-items:start}
   @media (max-width:900px){ .layout{grid-template-columns:1fr} }
 
   .board{
@@ -186,12 +186,16 @@
   .row .ig{display:flex; flex-direction:column; gap:2px}
   .row .ig small{font-size:8.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
   .row input{width:100%; font-family:var(--mono); font-size:12px; color:var(--ink); background:var(--paper); border:1px solid var(--field-line); border-radius:6px; padding:5px 6px; font-variant-numeric:tabular-nums}
+  /* spinner okları 4 haneli ölçüleri kırpıyordu — kaldır, tüm genişlik rakamlara kalsın */
+  .row input[type=number]{-moz-appearance:textfield; appearance:textfield}
+  .row input[type=number]::-webkit-outer-spin-button,
+  .row input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+  .row input:disabled{opacity:.55; cursor:not-allowed}
   .row .pos input{font-weight:650}
-  .row .pos{width:50px; flex:none} .row .e{width:44px; flex:none} .row .d{width:46px; flex:none}
-  .row .q{width:42px; flex:none}                 /* dikdörtgen (arkalık/kapak) uç ölçüsü */
-  .row .nm{width:44px; flex:none} .row .nm input{font-weight:650}
-  .row.mrow{gap:4px} .row.mrow .nm{width:38px} .row.mrow .q{width:38px}
-  .row.mrow input{padding:5px 3px} .row.mrow .del{padding:2px}
+  .row .pos{width:54px; flex:none} .row .e{width:52px; flex:none} .row .d{width:52px; flex:none}
+  .row .q{width:52px; flex:none}                 /* dikdörtgen (arkalık/kapak) uç ölçüsü */
+  .row .nm{width:52px; flex:none} .row .nm input{font-weight:650}
+  .row.mrow{gap:5px}
   .row .minfo{font-family:var(--mono); font-size:10.5px; color:var(--muted); white-space:nowrap; overflow:hidden}
   .row .ck{display:flex; align-items:center; flex:none}
   .row .ck input{width:15px; height:15px; accent-color:var(--mod); cursor:pointer}
@@ -201,7 +205,13 @@
   .row .del{border:none; background:transparent; color:var(--muted); cursor:pointer; font-size:16px; line-height:1; padding:2px 4px; border-radius:5px; margin-left:auto}
   .row .del:hover{color:var(--warn); background:color-mix(in srgb,var(--warn) 14%, transparent)}
   .row .act{margin-left:auto; font-size:13px}
-  .row .act + .del{margin-left:0}
+  .row .act + .del, .row .act + .act, .row .tgl + .act{margin-left:0}
+  /* modül aç/kapa anahtarları (kilit, görünürlük) */
+  .row .tgl{border:none; background:transparent; cursor:pointer; font-size:12px; line-height:1;
+    padding:3px 4px; border-radius:5px; filter:grayscale(1); opacity:.4; flex:none}
+  .row .tgl:hover{background:color-mix(in srgb,var(--mod) 14%, transparent); opacity:.75}
+  .row .tgl.on{filter:none; opacity:1}
+  .mod.locked{border-style:dotted}
   .row .act:hover{color:var(--mod); background:color-mix(in srgb,var(--mod) 14%, transparent)}
   .empty{color:var(--muted); font-size:12px; font-style:italic; padding:2px}
 
@@ -407,9 +417,12 @@
     var t=m.carcass?S.thk:0;
     return { xlo:t, xhi:m.w-t, zlo:t, zhi:m.h-t };
   }
+  // Parçaların hareket sınırı MODÜL DEĞİL, NİŞ'tir — geometri özgürce büyür, modül
+  // kutusu sonradan (fitModule) ona göre tanımlanır. Modülün lokal uzayına çevrilmiş niş.
+  function limits(m){ return { x0:-m.x, x1:S.W-m.x, z0:-m.z, z1:S.H-m.z }; }
   function modWorld(m){ return {x0:m.x, x1:m.x+m.w, z0:m.z, z1:m.z+m.h}; }
 
-  // Modülü içeriğinin sınır kutusuna göre ebatlar (m.fit açıkken her düzenlemeden sonra).
+  // Modülü içeriğinin sınır kutusuna göre ebatlar (her düzenlemeden sonra çalışır).
   // Lokal koordinatta bu yalnız w/h değil origin'i de ilgilendirir: kutunun sol-altı modülün
   // (0,0)'ı olmalı → içerik rebase edilir, origin dünyada aynı yeri gösterecek kadar kaydırılır.
   // Gövdeli modülde kutu içeriği SARAR, o yüzden her yandan thk pay bırakılır.
@@ -434,7 +447,8 @@
     m.h=Math.round(b.z1-b.z0+2*pad);
     return true;
   }
-  function fitAll(){ S.modules.forEach(function(m){ if(m.fit!==false) fitModule(m); }); }
+  // Modül sınırı DAİMA içerikten türer: geometri özgürce büyür, kutu sonradan tanımlanır.
+  function fitAll(){ S.modules.forEach(fitModule); }
 
   // ---- derinlik bütçesi ----
   // Arkalık varsa gövdenin arka hizası D'den D-backT'ye çekilir, yoksa arkalık duvara girer.
@@ -509,8 +523,14 @@
   }
 
   // ---- iki seviyeli düzenleme ----
-  function editable(o){ return focus ? kindIn(focus,o)!==null : false; }
-  function enterModule(m){ focus=m; clearSel(); render(); }
+  function editable(o){
+    if(!focus || focus.locked || focus.hidden) return false;
+    return kindIn(focus,o)!==null;
+  }
+  function enterModule(m){
+    if(m.locked || m.hidden){ toast(m.locked?"Modül kilitli":"Modül gizli"); return; }
+    focus=m; clearSel(); render();
+  }
   function exitModule(){ focus=null; clearSel(); render(); }
   document.addEventListener("keydown", function(ev){
     if(ev.key==="Escape" && focus) exitModule();
@@ -531,18 +551,19 @@
     stage.innerHTML="";
 
     // katman sırası: arkalıklar → modül gövdeleri → niş çerçevesi → ayraçlar → kapaklar → modül çerçeveleri
-    S.modules.forEach(function(m){ m.backs.forEach(function(o){ drawRect('b',o,m); }); });
-    S.modules.forEach(function(m){ if(m.carcass) drawCarcass(m); });
+    var vis=S.modules.filter(function(m){ return !m.hidden; });
+    vis.forEach(function(m){ m.backs.forEach(function(o){ drawRect('b',o,m); }); });
+    vis.forEach(function(m){ if(m.carcass) drawCarcass(m); });
     if(S.outer){
       frameBox(0,ft,0,S.H); frameBox(S.W-ft,S.W,0,S.H);
       frameBox(ft,S.W-ft,0,ft); frameBox(ft,S.W-ft,S.H-ft,S.H);
     }
-    S.modules.forEach(function(m){
+    vis.forEach(function(m){
       m.verticals.forEach(function(o){ drawSep('v',o,m); });
       m.horizontals.forEach(function(o){ drawSep('h',o,m); });
     });
-    if(S.showDoors) S.modules.forEach(function(m){ m.doors.forEach(function(o){ drawRect('k',o,m); }); });
-    S.modules.forEach(function(m){ drawModule(m); });
+    if(S.showDoors) vis.forEach(function(m){ m.doors.forEach(function(o){ drawRect('k',o,m); }); });
+    vis.forEach(function(m){ drawModule(m); });
 
     if(snapAt){
       var off=snapAt.m ? (snapAt.axis==='z'?snapAt.m.z:snapAt.m.x) : 0;
@@ -619,26 +640,21 @@
     function drawModule(m){
       var foc=(m===focus), dim=(focus && !foc);
       var d=document.createElement("div");
-      d.className="mod"+(isSel(m)?" sel":"")+(foc?" focus":"")+(dim?" lk":"");
+      d.className="mod"+(isSel(m)?" sel":"")+(foc?" focus":"")+(dim?" lk":"")+(m.locked?" locked":"");
       place(d,m,{x0:0,x1:m.w,z0:0,z1:m.h});
       stage.appendChild(d);
       if(dim) return;
       var n=m.verticals.length+m.horizontals.length+m.backs.length;
       var tab=document.createElement("div"); tab.className="modtab";
       tab.style.left=PX(m,0)+"px"; tab.style.top=(PY(m,m.h)-2)+"px";
-      tab.textContent=(m.name||"Modül")+" · "+m.w+"×"+m.h+" · "+n+" parça"
+      tab.textContent=(m.locked?"🔒 ":"")+(m.name||"Modül")+" · "+m.w+"×"+m.h+" · "+n+" parça"
                      +(m.doors.length?" · "+m.doors.length+" kapak":"")+(m.carcass?" · gövdeli":"");
-      tab.title=foc ? "Esc: modülden çık" : "Sürükle: modülü taşı · Çift tık: içine gir";
-      if(!foc) tab.addEventListener("pointerdown", function(ev){ startDrag(ev,'m',m,'move',null); });
+      tab.title=m.locked ? "Kilitli — listeden aç" : (foc ? "Esc: modülden çık"
+                : "Sürükle: modülü taşı · Çift tık: içine gir");
+      if(!foc && !m.locked) tab.addEventListener("pointerdown", function(ev){ startDrag(ev,'m',m,'move',null); });
       tab.addEventListener("dblclick", function(ev){ ev.stopPropagation(); foc?exitModule():enterModule(m); });
       stage.appendChild(tab);
-      // ebat otomatikken elle boyutlandırma tutamacı gösterme (sürüklense geri hesaplanırdı)
-      if(foc || m!==sel || m.fit!==false) return;
-      var cx=PX(m,m.w/2), cy=PY(m,m.h/2);
-      handle('hnd m ew', PX(m,0),   cy, function(ev){ startDrag(ev,'m',m,'x0',null); });
-      handle('hnd m ew', PX(m,m.w), cy, function(ev){ startDrag(ev,'m',m,'x1',null); });
-      handle('hnd m ns', cx, PY(m,0),   function(ev){ startDrag(ev,'m',m,'z0',null); });
-      handle('hnd m ns', cx, PY(m,m.h), function(ev){ startDrag(ev,'m',m,'z1',null); });
+      // ebat içerikten türediği için elle boyutlandırma tutamacı yok
     }
     function handle(cls,x,y,fn){
       var h=document.createElement("div"); h.className=cls;
@@ -680,19 +696,20 @@
     var tol=10/s; snapAt=null;
     var sn=function(a){ if(a.hit!==null) snapAt={axis:a.ax, mm:a.hit, m:m}; };
 
+    var L=m?limits(m):null;                    // parçalar niş içinde serbest
     if(drag.axis==='v'){
-      if(drag.mode==='move'){ o.x=Math.round(clamp(mmx, S.thk/2, m.w-S.thk/2)); }
+      if(drag.mode==='move'){ o.x=Math.round(clamp(mmx, L.x0+S.thk/2, L.x1-S.thk/2)); }
       else{
         var v1=snap(mmz, zTargets(m), tol); v1.ax='z';
-        if(drag.mode==='a'){ o.z0=clamp(v1.v,0,o.z1-5); if(o.z0===v1.v) sn(v1); }
-        else{ o.z1=clamp(v1.v,o.z0+5,m.h); if(o.z1===v1.v) sn(v1); }
+        if(drag.mode==='a'){ o.z0=clamp(v1.v,L.z0,o.z1-5); if(o.z0===v1.v) sn(v1); }
+        else{ o.z1=clamp(v1.v,o.z0+5,L.z1); if(o.z1===v1.v) sn(v1); }
       }
     }else if(drag.axis==='h'){
-      if(drag.mode==='move'){ o.z=Math.round(clamp(mmz, S.thk/2, m.h-S.thk/2)); }
+      if(drag.mode==='move'){ o.z=Math.round(clamp(mmz, L.z0+S.thk/2, L.z1-S.thk/2)); }
       else{
         var h1=snap(mmx, xTargets(m), tol); h1.ax='x';
-        if(drag.mode==='a'){ o.x0=clamp(h1.v,0,o.x1-5); if(o.x0===h1.v) sn(h1); }
-        else{ o.x1=clamp(h1.v,o.x0+5,m.w); if(o.x1===h1.v) sn(h1); }
+        if(drag.mode==='a'){ o.x0=clamp(h1.v,L.x0,o.x1-5); if(o.x0===h1.v) sn(h1); }
+        else{ o.x1=clamp(h1.v,o.x0+5,L.x1); if(o.x1===h1.v) sn(h1); }
       }
     }else if(drag.axis==='m'){
       var nb=nicheInner();
@@ -706,15 +723,15 @@
     }else{                                     // 'r' — arkalık/kapak
       if(drag.mode==='move'){
         var w=o.x1-o.x0, hh=o.z1-o.z0;
-        var ax=Math.round(clamp(mmx-drag.dx,0,m.w-w)), az=Math.round(clamp(mmz-drag.dz,0,m.h-hh));
+        var ax=Math.round(clamp(mmx-drag.dx,L.x0,L.x1-w)), az=Math.round(clamp(mmz-drag.dz,L.z0,L.z1-hh));
         o.x0=ax; o.x1=ax+w; o.z0=az; o.z1=az+hh;
       }else if(drag.mode==='x0'||drag.mode==='x1'){
         var r1=snap(mmx, xFaces(m), tol); r1.ax='x';
-        if(drag.mode==='x0') o.x0=clamp(r1.v,0,o.x1-20); else o.x1=clamp(r1.v,o.x0+20,m.w);
+        if(drag.mode==='x0') o.x0=clamp(r1.v,L.x0,o.x1-20); else o.x1=clamp(r1.v,o.x0+20,L.x1);
         if(o.x0===r1.v||o.x1===r1.v) sn(r1);
       }else{
         var r2=snap(mmz, zFaces(m), tol); r2.ax='z';
-        if(drag.mode==='z0') o.z0=clamp(r2.v,0,o.z1-20); else o.z1=clamp(r2.v,o.z0+20,m.h);
+        if(drag.mode==='z0') o.z0=clamp(r2.v,L.z0,o.z1-20); else o.z1=clamp(r2.v,o.z0+20,L.z1);
         if(o.z0===r2.v||o.z1===r2.v) sn(r2);
       }
     }
@@ -780,7 +797,7 @@
     if(focus && msel.length){ splitToModule(); return; }
     var ib=nicheInner();
     var g=freeSpan();
-    var m={name:"M"+(S.modules.length+1), carcass:true, fit:true,
+    var m={name:"M"+(S.modules.length+1), carcass:true, locked:false, hidden:false,
            x:Math.round(g.a), z:Math.round(ib.zlo),
            w:Math.round(g.b-g.a), h:Math.round(ib.zhi-ib.zlo),
            verticals:[], horizontals:[], backs:[], doors:[]};
@@ -806,7 +823,7 @@
     items.forEach(function(o){ var q=itemBox(o);
       b.x0=Math.min(b.x0,q.x0); b.x1=Math.max(b.x1,q.x1);
       b.z0=Math.min(b.z0,q.z0); b.z1=Math.max(b.z1,q.z1); });
-    var m={name:"M"+(S.modules.length+1), carcass:false, fit:true,
+    var m={name:"M"+(S.modules.length+1), carcass:false, locked:false, hidden:false,
            x:Math.round(src.x+b.x0), z:Math.round(src.z+b.z0),
            w:Math.round(b.x1-b.x0), h:Math.round(b.z1-b.z0),
            verticals:[], horizontals:[], backs:[], doors:[]};
@@ -922,14 +939,20 @@
     var b=document.createElement("button"); b.className="del act"; b.innerHTML=glyph; b.title=title;
     b.addEventListener("click",fn); return b;
   }
+  function tglBtn(on,onGlyph,offGlyph,title,fn){
+    var b=document.createElement("button"); b.className="tgl"+(on?" on":"");
+    b.innerHTML=on?onGlyph:offGlyph; b.title=title;
+    b.addEventListener("click",fn); return b;
+  }
   function idxSpan(n){ var s=document.createElement("span"); s.className="idx"; s.textContent=n; return s; }
   function rowV(o){
     var m=focus, row=document.createElement("div");
     row.className="row"+(isSel(o)?" sel selv":"");
     row.appendChild(idxSpan(m.verticals.indexOf(o)+1));
-    row.appendChild(numIn(o.x,"pos","x — modülün solundan (mm)",function(v){ o.x=clamp(v,0,m.w); commit(o); }));
-    row.appendChild(numIn(o.z0,"e","alt uç z (mm)",function(v){ o.z0=clamp(v,0,o.z1-5); commit(o); }));
-    row.appendChild(numIn(o.z1,"e","üst uç z (mm)",function(v){ o.z1=clamp(v,o.z0+5,m.h); commit(o); }));
+    var L=limits(m);
+    row.appendChild(numIn(o.x,"pos","x — modülün solundan (mm)",function(v){ o.x=clamp(v,L.x0,L.x1); commit(o); }));
+    row.appendChild(numIn(o.z0,"e","alt uç z (mm)",function(v){ o.z0=clamp(v,L.z0,o.z1-5); commit(o); }));
+    row.appendChild(numIn(o.z1,"e","üst uç z (mm)",function(v){ o.z1=clamp(v,o.z0+5,L.z1); commit(o); }));
     row.appendChild(numIn(o.d,"d","derinlik (mm)",function(v){ o.d=clamp(v,10,2000); commit(o); }));
     row.appendChild(actBtn("&#9986;","Kesiştiği raflarda böl",function(){
       var n=splitSep(m,o); clearSel(); onUp(); toast(n?n+" parçaya bölündü":"Kesişen raf yok");
@@ -941,9 +964,10 @@
     var m=focus, row=document.createElement("div");
     row.className="row"+(isSel(o)?" sel selh":"");
     row.appendChild(idxSpan(m.horizontals.indexOf(o)+1));
-    row.appendChild(numIn(o.z,"pos","z — modülün altından (mm)",function(v){ o.z=clamp(v,0,m.h); commit(o); }));
-    row.appendChild(numIn(o.x0,"e","sol uç x (mm)",function(v){ o.x0=clamp(v,0,o.x1-5); commit(o); }));
-    row.appendChild(numIn(o.x1,"e","sağ uç x (mm)",function(v){ o.x1=clamp(v,o.x0+5,m.w); commit(o); }));
+    var L=limits(m);
+    row.appendChild(numIn(o.z,"pos","z — modülün altından (mm)",function(v){ o.z=clamp(v,L.z0,L.z1); commit(o); }));
+    row.appendChild(numIn(o.x0,"e","sol uç x (mm)",function(v){ o.x0=clamp(v,L.x0,o.x1-5); commit(o); }));
+    row.appendChild(numIn(o.x1,"e","sağ uç x (mm)",function(v){ o.x1=clamp(v,o.x0+5,L.x1); commit(o); }));
     row.appendChild(numIn(o.d,"d","derinlik (mm)",function(v){ o.d=clamp(v,10,2000); commit(o); }));
     row.appendChild(actBtn("&#9986;","Kesiştiği dikeylerde böl",function(){
       var n=splitSep(m,o); clearSel(); onUp(); toast(n?n+" parçaya bölündü":"Kesişen dikey yok");
@@ -952,10 +976,11 @@
     pickRow(row,o); return row;
   }
   function rectCoords(row,o,m){
-    row.appendChild(numIn(o.x0,"q","sol x (mm)",function(v){ o.x0=clamp(v,0,o.x1-20); commit(o); }));
-    row.appendChild(numIn(o.x1,"q","sağ x (mm)",function(v){ o.x1=clamp(v,o.x0+20,m.w); commit(o); }));
-    row.appendChild(numIn(o.z0,"q","alt z (mm)",function(v){ o.z0=clamp(v,0,o.z1-20); commit(o); }));
-    row.appendChild(numIn(o.z1,"q","üst z (mm)",function(v){ o.z1=clamp(v,o.z0+20,m.h); commit(o); }));
+    var L=limits(m);
+    row.appendChild(numIn(o.x0,"q","sol x (mm)",function(v){ o.x0=clamp(v,L.x0,o.x1-20); commit(o); }));
+    row.appendChild(numIn(o.x1,"q","sağ x (mm)",function(v){ o.x1=clamp(v,o.x0+20,L.x1); commit(o); }));
+    row.appendChild(numIn(o.z0,"q","alt z (mm)",function(v){ o.z0=clamp(v,L.z0,o.z1-20); commit(o); }));
+    row.appendChild(numIn(o.z1,"q","üst z (mm)",function(v){ o.z1=clamp(v,o.z0+20,L.z1); commit(o); }));
   }
   function rowB(o){
     var m=focus, row=document.createElement("div");
@@ -982,26 +1007,23 @@
     var inp=document.createElement("input"); inp.type="text"; inp.value=o.name||""; inp.title="modül adı";
     inp.addEventListener("change", function(){ o.name=inp.value; commit(o); });
     nm.appendChild(inp); row.appendChild(nm);
-    row.appendChild(numIn(o.x,"q","origin x (mm)",function(v){ o.x=clamp(v,0,S.W-o.w); commit(o); }));
-    row.appendChild(numIn(o.z,"q","origin z (mm)",function(v){ o.z=clamp(v,0,S.H-o.h); commit(o); }));
-    var wi=numIn(o.w,"q","genişlik (mm)",function(v){ o.w=clamp(v,100,S.W-o.x); commit(o); });
-    var hi=numIn(o.h,"q","yükseklik (mm)",function(v){ o.h=clamp(v,100,S.H-o.z); commit(o); });
-    if(o.fit!==false && allItems(o).length){   // ebat içerikten geliyor → elle girilemez
-      [wi,hi].forEach(function(el){
-        var n=el.querySelector("input"); n.disabled=true; n.title="içeriğe göre otomatik";
-      });
-    }
-    row.appendChild(wi); row.appendChild(hi);
-    var fk=document.createElement("label"); fk.className="ck";
-    fk.title="Ebadı içindeki geometrinin sınır kutusuna göre otomatik hesapla";
-    var fb=document.createElement("input"); fb.type="checkbox"; fb.checked=(o.fit!==false);
-    fb.addEventListener("change", function(){ o.fit=fb.checked; commit(o); });
-    fk.appendChild(fb); row.appendChild(fk);
+    row.appendChild(numIn(o.x,"q","origin x — modülün nişteki yeri (mm)",function(v){ o.x=clamp(v,0,S.W); commit(o); }));
+    row.appendChild(numIn(o.z,"q","origin z — modülün nişteki yeri (mm)",function(v){ o.z=clamp(v,0,S.H); commit(o); }));
+    var wh=document.createElement("span"); wh.className="minfo";
+    wh.textContent=o.w+"×"+o.h; wh.title="ebat içerikten türer";
+    row.appendChild(wh);
     var ck=document.createElement("label"); ck.className="ck"; ck.title="kendi gövdesi (yan/alt/üst panel)";
     var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!o.carcass;
     cb.addEventListener("change", function(){ o.carcass=cb.checked; commit(o); });
     ck.appendChild(cb); row.appendChild(ck);
-    row.appendChild(actBtn("&#9654;","Modülün içine gir",function(){ enterModule(o); }));
+    row.appendChild(tglBtn(!!o.locked, "&#128274;", "&#128275;",
+      o.locked?"Kilitli — açmak için tıkla":"Kilitle (taşıma ve düzenleme kapanır)",
+      function(){ o.locked=!o.locked; if(o.locked && focus===o) focus=null; clearSel(); render(); }));
+    row.appendChild(tglBtn(!o.hidden, "&#128065;", "&#128065;",
+      o.hidden?"Gizli — göstermek için tıkla":"Çizimde gizle (dışa aktarım etkilenmez)",
+      function(){ o.hidden=!o.hidden; if(o.hidden && focus===o) focus=null; clearSel(); render(); }));
+    if(!o.locked && !o.hidden)
+      row.appendChild(actBtn("&#9654;","Modülün içine gir",function(){ enterModule(o); }));
     row.appendChild(delBtn(function(){
       if(focus===o) focus=null;
       S.modules.splice(S.modules.indexOf(o),1); clearSel(); render();
@@ -1048,7 +1070,12 @@
       html+='<div class="sline" style="margin-top:6px"><span class="lab">Modüller</span>'
           + '<span class="val">'+S.modules.length+' adet</span></div>';
       html+='<div class="chips">'+S.modules.map(function(m){
-        return '<span class="chip">'+(m.name||"?")+' '+m.w+'×'+m.h+'</span>'; }).join("")+'</div>';
+        return '<span class="chip">'+(m.locked?"🔒":"")+(m.hidden?"◌ ":"")
+             + (m.name||"?")+' '+m.w+'×'+m.h+'</span>'; }).join("")+'</div>';
+      var hid=S.modules.filter(function(m){return m.hidden;}).length;
+      var lck=S.modules.filter(function(m){return m.locked;}).length;
+      if(hid||lck) html+='<div class="note">'+(lck?lck+' kilitli':'')+(lck&&hid?', ':'')
+                       +(hid?hid+' çizimde gizli (dışa aktarılmaya devam eder)':'')+'.</div>';
       var ib=nicheInner();
       var outn=S.modules.filter(function(m){
         return m.x<ib.xlo-0.5 || m.x+m.w>ib.xhi+0.5 || m.z<ib.zlo-0.5 || m.z+m.h>ib.zhi+0.5; }).length;
@@ -1078,7 +1105,7 @@
   function payload(){
     var dc=depthCheck();
     var flat={verticals:[], horizontals:[], backs:[], doors:[]};
-    S.modules.forEach(function(m){
+    S.modules.forEach(function(m){          // gizli modüller de dışa aktarılır (bkz. hidden)
       m.verticals.forEach(function(v){ flat.verticals.push(
         {x:m.x+v.x, z0:m.z+v.z0, z1:m.z+v.z1, depth:v.d, length:v.z1-v.z0, module:m.name}); });
       m.horizontals.forEach(function(h){ flat.horizontals.push(
@@ -1102,7 +1129,7 @@
       modules:S.modules.map(function(m){
         return {
           name:m.name||"", x:m.x, z:m.z, w:m.w, h:m.h,
-          carcass:!!m.carcass, autofit:(m.fit!==false), thickness:S.thk,
+          carcass:!!m.carcass, locked:!!m.locked, hidden:!!m.hidden, thickness:S.thk,
           verticals:m.verticals.map(function(v){ return {x:v.x, z0:v.z0, z1:v.z1, depth:v.d, length:v.z1-v.z0}; }),
           horizontals:m.horizontals.map(function(h){ return {z:h.z, x0:h.x0, x1:h.x1, depth:h.d,
             length:h.x1-h.x0, max_unsupported_span:shelfSpan(m,h)}; }),
@@ -1121,14 +1148,18 @@
 
   // ========================= PARAMETRELER =========================
   function clampAll(){
+    // parçalar yalnız NİŞ sınırına sıkıştırılır; modül kutusu sonradan fitAll() ile türer
     S.modules.forEach(function(m){
-      m.w=clamp(m.w,100,S.W); m.h=clamp(m.h,100,S.H);
-      m.x=clamp(m.x,0,S.W-m.w); m.z=clamp(m.z,0,S.H-m.h);
-      m.verticals.forEach(function(v){ v.x=clamp(v.x,0,m.w); v.z0=clamp(v.z0,0,m.h); v.z1=clamp(v.z1,v.z0+5,m.h); });
-      m.horizontals.forEach(function(h){ h.z=clamp(h.z,0,m.h); h.x0=clamp(h.x0,0,m.w); h.x1=clamp(h.x1,h.x0+5,m.w); });
+      m.w=clamp(m.w,20,S.W); m.h=clamp(m.h,20,S.H);
+      m.x=clamp(m.x,0,S.W); m.z=clamp(m.z,0,S.H);
+      var L=limits(m);
+      m.verticals.forEach(function(v){
+        v.x=clamp(v.x,L.x0,L.x1); v.z0=clamp(v.z0,L.z0,L.z1); v.z1=clamp(v.z1,v.z0+5,L.z1); });
+      m.horizontals.forEach(function(h){
+        h.z=clamp(h.z,L.z0,L.z1); h.x0=clamp(h.x0,L.x0,L.x1); h.x1=clamp(h.x1,h.x0+5,L.x1); });
       m.backs.concat(m.doors).forEach(function(r){
-        r.x0=clamp(r.x0,0,m.w); r.x1=clamp(r.x1,r.x0+20,m.w);
-        r.z0=clamp(r.z0,0,m.h); r.z1=clamp(r.z1,r.z0+20,m.h);
+        r.x0=clamp(r.x0,L.x0,L.x1); r.x1=clamp(r.x1,r.x0+20,L.x1);
+        r.z0=clamp(r.z0,L.z0,L.z1); r.z1=clamp(r.z1,r.z0+20,L.z1);
       });
     });
   }
@@ -1207,7 +1238,7 @@
     if(d.modules && d.modules.length && d.modules[0].w!==undefined){
       S.modules = d.modules.map(function(r,i){
         return {
-          name:r.name||("M"+(i+1)), carcass:!!r.carcass, fit:(r.autofit!==false),
+          name:r.name||("M"+(i+1)), carcass:!!r.carcass, locked:!!r.locked, hidden:!!r.hidden,
           x:+r.x||0, z:+r.z||0, w:+r.w||(ib.xhi-ib.xlo), h:+r.h||(ib.zhi-ib.zlo),
           verticals:(r.verticals||[]).map(function(v){ return {x:+v.x, z0:+v.z0, z1:+v.z1, d:(v.depth!=null?+v.depth:S.depth)}; }),
           horizontals:(r.horizontals||[]).map(function(h){ return {z:+h.z, x0:+h.x0, x1:+h.x1, d:(h.depth!=null?+h.depth:S.depth)}; }),
@@ -1217,7 +1248,7 @@
       });
     }else{
       // v1/v2/v3 → her şeyi origin'i (0,0) olan tek modüle sar; koordinatlar aynen geçerli kalır
-      var m={name:"M1", carcass:false, fit:true, x:0, z:0, w:S.W, h:S.H,
+      var m={name:"M1", carcass:false, locked:false, hidden:false, x:0, z:0, w:S.W, h:S.H,
              verticals:[], horizontals:[], backs:[], doors:[]};
       (d.verticals||d.verticals_mm||[]).forEach(function(v){
         m.verticals.push(typeof v==="number" ? {x:v, z0:ib.zlo, z1:ib.zhi, d:S.depth}
@@ -1261,7 +1292,7 @@
   // ---- başlangıç: tek modül, nişin iç kutusunu kaplar ----
   (function seed(){
     var ib=nicheInner();
-    var m={name:"M1", carcass:false, fit:true, x:ib.xlo, z:ib.zlo,
+    var m={name:"M1", carcass:false, locked:false, hidden:false, x:ib.xlo, z:ib.zlo,
            w:ib.xhi-ib.xlo, h:ib.zhi-ib.zlo,
            verticals:[], horizontals:[], backs:[], doors:[]};
     m.verticals.push({x:Math.round(m.w/3), z0:0, z1:m.h, d:S.depth});
