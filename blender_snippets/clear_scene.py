@@ -8,13 +8,13 @@ içinde: `onay` işaretlenmeden gövde çalışmaz ve iş bitince kendini geri k
 
 SNIPPET = {
     "id": "cabinet.clear_scene",
-    "label": "Sahneyi Tamamen Temizle",
+    "label": "Her Şeyi Sil",
     "category": "Dolap",
     "order": 90,                     # kategorinin dibinde dursun; yanlışlıkla tıklanmasın
     "description": ("TÜM objeleri, TÜM koleksiyonları ve öksüz mesh/materyalleri siler. "
                     "Yalnız dolabı değil, sahnedeki her şeyi. Önce onay kutusunu işaretle."),
     "params": [
-        {"id": "onay", "type": "bool", "label": "Evet, sahnedeki her şeyi sil",
+        {"id": "onay", "type": "bool", "label": "Onaylıyorum",
          "default": False,
          "description": ("Emniyet kilidi. İşaretlenmeden çalışmaz. "
                          "İşlem bitince kendiliğinden geri kapanır.")},
