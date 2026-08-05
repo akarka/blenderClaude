@@ -487,10 +487,29 @@
   // ve modül bir grid karesine oturtulduğunda ölçüsü sabit kalır.
   //
   // Zarfı yalnız ayraçlar ve kapaklar belirler; arkalık kutuyu izler (aşağıdaki
-  // adaptBacks). Arkalık hem kutuyu belirleyip hem onu izleseydi salınıma girerdi —
+  // syncAutoBacks). İzleyen arkalık hem kutuyu belirleyip hem onu izleseydi salınıma girerdi —
   // bu yüzden ancak modülde başka parça yokken zarfa katılır.
+  // Arkalığın iki hali var ve ikisi zarfta farklı davranır:
+  //   İZLEYEN (auto)  — düğmeyle eklenmiş, iç kutuyu kaplar, gövde açılıp kapandıkça
+  //                     ona uyar. Zarfa GİRMEZ: hem sınırı tanımlayıp hem sınırı izlerse
+  //                     her toggle'da kutu 2×kalınlık küçülüp salınıma girer.
+  //   SERBEST         — kenarı elle değiştirilmiş, sıradan geometri. Zarfa girer,
+  //                     modül sınırını tanımlar; otomatik uyum uygulanmaz.
+  function isAutoBack(o){ return o.auto !== false; }
+  function freeBack(m,o){                     // elle dokunulan arkalık serbest kalır
+    if(m && m.backs.indexOf(o)>=0) o.auto=false;
+  }
+  function syncAutoBacks(m){
+    var ib=modInner(m);
+    m.backs.forEach(function(b){
+      if(!isAutoBack(b)) return;
+      b.x0=Math.round(ib.xlo); b.x1=Math.round(ib.xhi);
+      b.z0=Math.round(ib.zlo); b.z1=Math.round(ib.zhi);
+    });
+  }
   function contentBox(m){
-    var main=m.verticals.concat(m.horizontals).concat(m.doors);
+    var main=m.verticals.concat(m.horizontals).concat(m.doors)
+             .concat(m.backs.filter(function(b){ return !isAutoBack(b); }));
     var it = main.length ? main : m.backs;
     if(!it.length) return null;
     var b={x0:1e9, x1:-1e9, z0:1e9, z1:-1e9};
@@ -509,28 +528,14 @@
     m.x=Math.round(m.x-dx); m.z=Math.round(m.z-dz);    // dünya konumu sabit kalsın
     m.w=Math.round(b.x1-b.x0);
     m.h=Math.round(b.z1-b.z0);
+    syncAutoBacks(m);            // izleyen arkalıklar yeni iç kutuya otursun
     return true;
   }
   // Modül sınırı DAİMA içerikten türer: geometri özgürce büyür, kutu sonradan tanımlanır.
   function fitAll(){ S.modules.forEach(fitModule); }
 
-  // Gövde açılıp kapandığında iç sınır thk kadar kayar. Eski iç sınıra DAYALI arkalık
-  // kenarları yeni iç sınıra taşınır: gövde kapalıyken arkalık modül sınırına kadar
-  // büyür, açıkken yan panellerin arasına çekilir. Kısmi (kenara dayanmayan) arkalıklar
-  // kullanıcının bıraktığı yerde kalır.
-  function adaptBacks(m, oldInner){
-    var ni=modInner(m), e=0.6;
-    m.backs.forEach(function(b){
-      if(Math.abs(b.x0-oldInner.xlo)<e) b.x0=Math.round(ni.xlo);
-      if(Math.abs(b.x1-oldInner.xhi)<e) b.x1=Math.round(ni.xhi);
-      if(Math.abs(b.z0-oldInner.zlo)<e) b.z0=Math.round(ni.zlo);
-      if(Math.abs(b.z1-oldInner.zhi)<e) b.z1=Math.round(ni.zhi);
-    });
-  }
   function setCarcass(m, on){
-    var oi=modInner(m);
-    m.carcass=!!on;
-    adaptBacks(m, oi);
+    m.carcass=!!on;              // izleyen arkalıkların uyumunu fitModule yapar
     pick(m,false); onUp();
   }
 
@@ -1014,6 +1019,7 @@
       if(mx.hit!==null && o.x===mx.v) addSnap('x',mx.hit,null);
       if(mz.hit!==null && o.z===mz.v) addSnap('z',mz.hit,null);
     }else{                                     // 'r' — arkalık/kapak
+      freeBack(m,o);                           // tuvalde taşınan/çekilen arkalık serbest kalır
       if(drag.mode==='move'){
         var w=o.x1-o.x0, hh=o.z1-o.z0;
         var rx=snapSpan(mmx-drag.dx, w,  xFaces(m), tol);
@@ -1074,7 +1080,9 @@
   $("addBack").addEventListener("click", function(){
     if(!needFocus()) return;
     var m=focus, ib=modInner(m);
-    var o={x0:Math.round(ib.xlo), x1:Math.round(ib.xhi), z0:Math.round(ib.zlo), z1:Math.round(ib.zhi)};
+    // auto:true → iç kutuyu kaplar ve gövdeyi izler; elle boyutlanınca serbest kalır
+    var o={x0:Math.round(ib.xlo), x1:Math.round(ib.xhi),
+           z0:Math.round(ib.zlo), z1:Math.round(ib.zhi), auto:true};
     m.backs.push(o); pick(o,false); onUp();
   });
   $("addDoor").addEventListener("click", function(){
@@ -1569,16 +1577,28 @@
   }
   function rectCoords(row,o,m){
     var L=limits(m);
-    row.appendChild(numIn(o.x0,"q","sol x (mm)",function(v){ o.x0=clamp(v,L.x0,o.x1-20); commit(o); }));
-    row.appendChild(numIn(o.x1,"q","sağ x (mm)",function(v){ o.x1=clamp(v,o.x0+20,L.x1); commit(o); }));
-    row.appendChild(numIn(o.z0,"q","alt z (mm)",function(v){ o.z0=clamp(v,L.z0,o.z1-20); commit(o); }));
-    row.appendChild(numIn(o.z1,"q","üst z (mm)",function(v){ o.z1=clamp(v,o.z0+20,L.z1); commit(o); }));
+    // ölçüye elle dokunmak arkalığı "izleyen"den "serbest"e çevirir → sınırı tanımlar
+    var set=function(fn){ return function(v){ freeBack(m,o); fn(v); commit(o); }; };
+    row.appendChild(numIn(o.x0,"q","sol x (mm)",set(function(v){ o.x0=clamp(v,L.x0,o.x1-20); })));
+    row.appendChild(numIn(o.x1,"q","sağ x (mm)",set(function(v){ o.x1=clamp(v,o.x0+20,L.x1); })));
+    row.appendChild(numIn(o.z0,"q","alt z (mm)",set(function(v){ o.z0=clamp(v,L.z0,o.z1-20); })));
+    row.appendChild(numIn(o.z1,"q","üst z (mm)",set(function(v){ o.z1=clamp(v,o.z0+20,L.z1); })));
   }
   function rowB(o){
     var m=focus, row=document.createElement("div");
     row.className="row"+(isSel(o)?" sel selb":"");
     row.appendChild(idxSpan(m.backs.indexOf(o)+1));
     rectCoords(row,o,m);
+    // durum görünür olsun: izleyen mi (iç kutuyu kaplar) yoksa sınırı tanımlayan mı
+    var st=document.createElement("button"); st.className="tgl"+(isAutoBack(o)?" on":"");
+    st.innerHTML = isAutoBack(o) ? "&#8635;" : "&#9633;";
+    st.title = isAutoBack(o)
+      ? "İzleyen: iç kutuyu kaplar, gövdeye uyar (sınırı tanımlamaz) — tıkla: serbest bırak"
+      : "Serbest: modül sınırını tanımlar — tıkla: yeniden iç kutuya oturt";
+    st.addEventListener("click", function(){
+      o.auto = !isAutoBack(o); pick(o,false); onUp();
+    });
+    row.appendChild(st);
     row.appendChild(delBtn(function(){ m.backs.splice(m.backs.indexOf(o),1); clearSel(); render(); }));
     pickRow(row,o); return row;
   }
@@ -1721,7 +1741,7 @@
           horizontals:m.horizontals.map(function(h){ return {z:h.z, x0:h.x0, x1:h.x1, depth:h.d,
             length:h.x1-h.x0, max_unsupported_span:shelfSpan(m,h)}; }),
           backs:m.backs.map(function(b){ return {x0:b.x0, x1:b.x1, z0:b.z0, z1:b.z1,
-            width:b.x1-b.x0, height:b.z1-b.z0}; }),
+            width:b.x1-b.x0, height:b.z1-b.z0, autofit:isAutoBack(b)}; }),
           doors:m.doors.map(function(d){ return {x0:d.x0, x1:d.x1, z0:d.z0, z1:d.z1,
             width:d.x1-d.x0, height:d.z1-d.z0, hinge:d.hinge||'left'}; })
         };
@@ -1834,7 +1854,8 @@
           x:+r.x||0, z:+r.z||0, w:+r.w||(ib.xhi-ib.xlo), h:+r.h||(ib.zhi-ib.zlo),
           verticals:(r.verticals||[]).map(function(v){ return {x:+v.x, z0:+v.z0, z1:+v.z1, d:(v.depth!=null?+v.depth:S.depth)}; }),
           horizontals:(r.horizontals||[]).map(function(h){ return {z:+h.z, x0:+h.x0, x1:+h.x1, d:(h.depth!=null?+h.depth:S.depth)}; }),
-          backs:(r.backs||[]).map(function(b){ return {x0:+b.x0, x1:+b.x1, z0:+b.z0, z1:+b.z1}; }),
+          backs:(r.backs||[]).map(function(b){ return {x0:+b.x0, x1:+b.x1, z0:+b.z0, z1:+b.z1,
+            auto:(b.autofit!==false)}; }),
           doors:(r.doors||[]).map(function(k){ return {x0:+k.x0, x1:+k.x1, z0:+k.z0, z1:+k.z1, hinge:k.hinge||'left'}; })
         };
       });
