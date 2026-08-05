@@ -171,6 +171,30 @@ importlib.reload(kit)          # önce kit.stop_serve() — canlı server açık
   dokunmaz.
 - `Cut_Layout_Flat` · `Target_Space` · `Plan_Context` · `design_option` · `Nesting_Overlay`
 
+### Kilit — sahne tasarımdan ayrışamaz (`LOCK_BUILT`)
+
+Kit'in kurduğu geometri **türevdir**: tek kaynak layout JSON'u. Blender'da bir paneli
+elle kaydırmak kaynağı değiştirmez; sahne sessizce tasarımdan ayrışır ve bir sonraki
+`import_layout()` o kaydırmayı uyarı vermeden siler. Bu yüzden üretilen her şey
+**kilitli doğar**: koleksiyonda `hide_select`, objede `hide_select` + `lock_location`
+/`lock_rotation`/`lock_scale`.
+
+Kilit iki fabrikaya konmuştur — `_coll()` ve `_box()`. Kit'te obje/koleksiyon üreten
+başka yer yok, `cut_optimizer` da bu ikisini çağırır (`Nesting_Overlay` dahil); yani
+sonradan eklenen builder da kendiliğinden kilitli üretir.
+
+| çağrı | ne yapar |
+|---|---|
+| `kit.lock()` | hepsini kilitle — **eski sahneleri de düzeltir** |
+| `kit.unlock()` | bilerek elle oynamak için aç |
+| `kit.lock_status()` | hangi koleksiyon kilitli, kilit dışında kalan obje var mı |
+| `kit.LOCK_BUILT = False` | kaçış valfi: bundan sonra üretilenler kilitsiz doğar |
+
+> Sınır: `hide_select` **viewport seçimini** engeller, Outliner'dan objeyi aktif yapıp
+> Edit Mode'a girmeyi veya silmeyi değil. Kazayı keser, kararlı müdahaleyi değil.
+> Ayrıca kilit ayrışmayı **önler, tespit etmez** — `unlock()` sonrası taşıma
+> `layout` JSON'una geri yazılmaz.
+
 ### Adlandırma sözleşmesi (izlenebilirliğin taşıyıcısı)
 
 Parça kimliği modül kapsamlıdır ve dış önekten bağımsızdır: `M1_Vsep_1`, `M1_Shelf_2`,

@@ -38,6 +38,13 @@ BACK_RGBA     = (0.37, 0.48, 0.39, 1.0)   # arkalık
 DOOR_RGBA     = (0.49, 0.42, 0.66, 1.0)   # kapak
 MM = 0.001                              # mm -> m
 
+# Kit'in kurduğu geometri TÜREVDİR: tek kaynak layout JSON'u (tasarım aracı / live_layout).
+# Blender'da bir paneli elle kaydırmak o kaynağı değiştirmez — sahne sessizce tasarımdan
+# ayrışır ve bir sonraki import_layout() değişikliği hiçbir uyarı vermeden siler. Bu yüzden
+# üretilen her şey KİLİTLİ doğar: seçilemez + taşınamaz/döndürülemez/ölçeklenemez.
+# Bilerek oynamak istersen: kit.unlock() → işini gör → kit.lock().
+LOCK_BUILT = True
+
 # Sabit hedef hacim — fotoğraftaki küçük holün SAĞ duvarındaki iş alanı.
 # Ölçüler sahada ölçülünce buradan güncellenir (parametrik: tek yerden değişir).
 #   W: duvar boyunca genişlik, H: tavan yüksekliği,
@@ -91,14 +98,35 @@ def _wipe_coll(c):
             bpy.data.meshes.remove(me)
     bpy.data.collections.remove(c)
 
+def _lock_obj(ob, on=True):
+    """Tek objenin kilidi. hide_select asıl korumadır (transform kilitleri gizmo'yu da kapatır)."""
+    ob.hide_select = on
+    ob.lock_location = (on,) * 3
+    ob.lock_rotation = (on,) * 3
+    ob.lock_scale = (on,) * 3
+    return ob
+
+def _lock_coll(c, on=True, recursive=True):
+    """Koleksiyon + içindeki her şey. Koleksiyon seviyesi Outliner'daki tek düğmedir."""
+    c.hide_select = on
+    for o in c.objects:
+        _lock_obj(o, on)
+    if recursive:
+        for ch in c.children:
+            _lock_coll(ch, on, True)
+    return c
+
 def _coll(name, fresh=False, parent=None):
-    """Koleksiyon getir/yarat. parent verilirse onun altına, yoksa sahne köküne bağlanır."""
+    """Koleksiyon getir/yarat. parent verilirse onun altına, yoksa sahne köküne bağlanır.
+    LOCK_BUILT açıkken her çağrıda kilit yeniden dayatılır — rebuild sonrası da kilitli kalsın."""
     c = bpy.data.collections.get(name)
     if c and fresh:
         _wipe_coll(c); c = None
     if c is None:
         c = bpy.data.collections.new(name)
         (parent or bpy.context.scene.collection).children.link(c)
+    if LOCK_BUILT:
+        c.hide_select = True          # objeler _box()'ta kilitleniyor, burada yalnız kap
     return c
 
 def _box(coll, mat, name, x0, x1, y0, y1, z0, z1):
@@ -110,6 +138,8 @@ def _box(coll, mat, name, x0, x1, y0, y1, z0, z1):
     me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
     ob = bpy.data.objects.new(name, me); ob.data.materials.append(mat)
     coll.objects.link(ob)
+    if LOCK_BUILT:
+        _lock_obj(ob)
     return ob
 
 def _dims_mm(o):
@@ -501,6 +531,44 @@ def summary():
             "context_present": bpy.data.collections.get(CONTEXT_COLL) is not None,
             "target_space": TARGET_SPACE,
             "total_objects": len(bpy.data.objects)}
+
+# ---- kilit ---------------------------------------------------------------------------
+# Kit'in ürettiği koleksiyonlar. Modül alt koleksiyonları (Live_M4, M1_...) bunların
+# ÇOCUĞU olduğundan ayrıca sayılmaz — _lock_coll özyinelemeli iner.
+KIT_COLLS = (ASSEMBLY_COLL, LIVE_COLL, FLAT_COLL, CONTEXT_COLL, PLAN_COLL)
+
+def lock(on=True, colls=None):
+    """Kit geometrisini kilitler/açar. Argümansız: hepsini kilitle.
+
+    Bu değişiklikten önce kurulmuş sahneleri de düzeltir (kilit yalnız yeni
+    üretilene değil, halihazırda duranlara da uygulanır).
+    """
+    names = colls or KIT_COLLS
+    touched = []
+    for n in names:
+        c = bpy.data.collections.get(n)
+        if c is not None:
+            _lock_coll(c, on)
+            touched.append({"collection": n, "objects": len(c.all_objects)})
+    return {"locked": bool(on), "collections": touched,
+            "total_objects": sum(t["objects"] for t in touched)}
+
+def unlock(colls=None):
+    """Bilerek elle oynamak için aç. UYARI: burada yaptığın taşıma layout JSON'una
+    GERİ YAZILMAZ; bir sonraki import_layout()/canlı güncelleme onu siler."""
+    return lock(False, colls)
+
+def lock_status():
+    """Hangi koleksiyon kilitli, kaç obje kilit dışında kalmış — ayrışmanın tek adresi."""
+    out = []
+    for n in KIT_COLLS:
+        c = bpy.data.collections.get(n)
+        if c is None:
+            continue
+        loose = [o.name for o in c.all_objects if not o.hide_select]
+        out.append({"collection": n, "coll_locked": c.hide_select,
+                    "objects": len(c.all_objects), "unlocked_objects": loose})
+    return {"lock_built": LOCK_BUILT, "collections": out}
 
 
 # ================= CANLI GÜNCELLEME (yerel HTTP server) =================
