@@ -6,26 +6,44 @@ harici `ffmpeg` ile videoya çevirir.
 
 ## Parametrik dolap sistemi
 
-Ana iş: koridor nişinin sağ duvarına, eldeki 18 mm suntalamdan modüler dolap. Tasarım
-tarayıcıda çizilir → JSON export → Blender'da script kurar. Tam anlatım: **[SYSTEM.md](SYSTEM.md)**.
+Ana iş: koridor nişinin sağ duvarına, **elde fiilen bulunan** panellerden modüler dolap.
+Tasarım tarayıcıda çizilir → JSON export → Blender'da script kurar → kesim optimizasyonu
+hangi parçanın hangi ham levhadan çıkacağını hesaplar. Tam anlatım: **[SYSTEM.md](SYSTEM.md)**.
 
-- `panel_separator_designer.html` — tarayıcı tasarım aracı (ayraç çiz / trim / derinlik, JSON export-import)
-- `panel_layout.json` — tasarımın tek doğru kaynağı (v2, mm)
-- `blender_cabinet_kit.py` — Blender kiti: `kit.import_layout()`, `kit.flatten()`, `kit.rebuild()` …
+Her parça bir **modüle** aittir; modülün kendi origin'i ve gabarisi vardır, üyelerinin
+koordinatları ona görelidir. Blender karşılığı birebir: modül = kendi koleksiyonu.
 
 ## Dosyalar
 
-- `README.md` — bu dosya
+**Tasarım hattı**
+
+- `panel_separator_designer.html` — tarayıcı tasarım aracı: modül, ayraç, arkalık, kapak,
+  cetvel/kılavuz, sağ tık menüsü, geri-al
+- `panel_layout.json` — tasarımın tek doğru kaynağı (v4, mm)
+- `blender_cabinet_kit.py` — Blender kiti: `import_layout()`, `flatten()`, `demand_list()` …
+
+**Kesim optimizasyonu**
+
+- `cut_optimizer.py` — hangi parça hangi levhadan; `design_option` koleksiyonu, renk kodu, rapor
+- `nesting.py` — levha içi 2B yerleşim muhasebesi (**bpy'siz**, Blender olmadan test edilebilir)
+- `raw_parts_inventory.json` — **stok listesinin tek kaynağı** (+ `fixtures` ön-atamaları)
+- `PARTS_INVENTORY.md` — envanterin okunur dökümü
+- `DESIGN_OPTION.md` — `opt.run()` çıktısı: parça-levha eşleşmesi, kesim/fire raporu
+
+**Döküman**
+
 - `SYSTEM.md` — parametrik dolap sisteminin tam dökümantasyonu
-- `AGENTS.md` — AI ajanları için çalışma rehberi
+- `AGENTS.md` — AI ajanları için çalışma rehberi (bu ortama özgü tuzaklar)
 - `CLAUDE.md` — AGENTS.md'ye yönlendirir
 - `.claude/` — Claude Code proje ayarları (izinler vs.)
 
 ## Nasıl çalışır (özet)
 
 1. Blender açık ve **MCP eklentisi çalışıyor** olmalı (`localhost:9876`, "Server is running").
-2. Claude sahneyi inceler (`get_objects_summary`) ve `execute_blender_code` ile kurar.
-3. Video için **PNG kare dizisi** render edilir (bu Blender derlemesinde video çıkışı yok).
-4. Kareler harici **ffmpeg** ile `.mp4`'e kodlanır.
+2. Kiti yükle, `kit.serve()` ile canlı kanalı aç → tarayıcıda `http://localhost:9877/`.
+3. Tasarla; "Canlı" açıkken değişiklikler `Live_Preview` koleksiyonuna düşer.
+4. Kesim planı için `opt.run()`.
+5. Video için **PNG kare dizisi** render edilir (bu Blender derlemesinde video çıkışı yok),
+   kareler harici **ffmpeg** ile `.mp4`'e kodlanır.
 
 Detaylar ve dikkat edilecekler için **[AGENTS.md](AGENTS.md)**.

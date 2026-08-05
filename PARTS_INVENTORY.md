@@ -1,10 +1,18 @@
 # PARTS_INVENTORY.md — Ham parça envanteri (`260728_raw`)
 
-Kaynak: Blender sahnesindeki `260728_raw` koleksiyonu (31 mesh, mevcut/sökülmüş mobilya
-parçaları). Veriler `raw_parts_inventory.json`'da makine-okunur biçimde de tutulur.
-Düz (yatık, kesim-karşılaştırması için) kopyalar `Raw_Flat_Manual` koleksiyonunda —
-`kit.flatten()`'dan bağımsız, manuel üretildi (kit.flatten şu an yalnız `Designed_Cabinet`
-üzerinde çalışıyor, JSON importuna bağlı; bu envanter ondan ayrı).
+Bu dosya **okunur döküm**tür. Makine tarafındaki **tek kaynak
+`raw_parts_inventory.json`**'dır — `cut_optimizer.load_stock()` stoku oradan okur, sahneden
+değil. Bu sayede optimizasyon Blender olmadan koşturulabilir ve envanter elle
+düzenlenebilir (parça eklemek için sahne kurmak gerekmez). Sahneden tazelemek:
+`opt.save_stock(opt.read_stock())`.
+
+Verinin kökeni: Blender sahnesindeki `260728_raw` koleksiyonu (31 mesh, mevcut/sökülmüş
+mobilya parçaları). Düz (yatık, kesim-karşılaştırması için) kopyalar `Raw_Flat_Manual`
+koleksiyonunda — `kit.flatten()`'dan bağımsız, manuel üretildi.
+
+JSON ayrıca **`fixtures`** listesi taşır: "stoktaki şu levha zaten bu ölçüde bitmiş bir
+kapak/çekmece" (ön-atama, kesim gerektirmez). `load_fixtures()` ile okunur; eşleştirme
+mantığı henüz bağlanmadı.
 
 **Toplam alan: 13.259 m² (31 parça)**
 
@@ -60,15 +68,17 @@ tasarımlarda doğrudan sistem kalınlığıyla uyumlu olduğu için **öncelikl
 | group_48 | 510 × 150    | 0.077 |
 | group_52 | 510 × 150    | 0.077 |
 
-## Karşılaştırma şablonu — yeni tasarım vs. mevcut stok
+## Tasarım ↔ stok eşleştirmesi
 
-Yeni bir dolap/panel_layout.json tasarımı çıktığında, ihtiyaç listesindeki her parçayı
-buradaki stokla karşılaştırmak için:
+Bu eşleştirme artık elle yapılmıyor; `cut_optimizer` hesaplıyor:
 
-| İhtiyaç parçası | Gerekli W×H×kalınlık (mm) | Uygun ham parça | Kesim gerekli mi | Fire (m²) |
-|---|---|---|---|---|
-| _(doldurulacak)_ | | | | |
+```python
+import cut_optimizer as opt
+opt.optimize()      # yalnız hesap — Blender gerekmez
+opt.run()           # + design_option koleksiyonu, stok renk kodu, DESIGN_OPTION.md
+```
 
-Kural: ihtiyaç boyutu, aday ham parçanın W×H sınırları içine sığmalı (kalınlık ideal
-olarak eşit veya küçük). Sığan en küçük ham parça seçilir (en az fire) — bu envanterdeki
-alan sıralaması bu seçimi kolaylaştırır.
+Talep listesi `kit.demand_list()`'ten gelir ve ayraçların yanı sıra **arkalık, kapak ve
+modül gövde panellerini** de kapsar — hepsi levhadan çıkan gerçek parçalardır. Sonuç
+parça-levha eşleşmesi, kesim/fire muhasebesi ve renk koduyla
+[DESIGN_OPTION.md](DESIGN_OPTION.md)'de raporlanır.

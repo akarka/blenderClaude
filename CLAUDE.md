@@ -8,5 +8,9 @@ Hızlı hatırlatma:
 - Bu Blender derlemesinde **video çıkışı yok** → PNG kare dizisi render et, sonra harici
   ffmpeg ile `.mp4` yap. ffmpeg yolu ve komut örneği AGENTS.md'de.
 - Blender 5.x: `action.fcurves` yok; `render_viewport_to_path` kendi temp'ine yazar (dönen yolu oku).
+- Dolap hattı: layout **v4** ve `modules[]` içindeki koordinatlar **modüle görelidir**
+  (dünya = `modül.x + yerel`). Parça kimliğini yalnız `kit` üretir — kesim planı ve renk
+  kodu ona bağlı, başka yerde yeniden adlandırma. `nesting.py` bpy'siz kalmalı; stok
+  `raw_parts_inventory.json`'dan gelir, sahneden değil.
 
-Ayrıntılar → [AGENTS.md](AGENTS.md).
+Ayrıntılar → [AGENTS.md](AGENTS.md) · sistem dökümantasyonu → [SYSTEM.md](SYSTEM.md).

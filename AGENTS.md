@@ -53,9 +53,36 @@ ffmpeg -y -framerate 24 -i "<frames>/f_%04d.png" \
 ## Parametrik dolap sistemi
 
 Bu projedeki asıl iş: nişin sağ duvarına parametrik dolap. Tam dökümantasyon → **[SYSTEM.md](SYSTEM.md)**.
-Özet: `panel_separator_designer.html` (tarayıcı) ile ayraçlar çizilir → `panel_layout.json`
-export edilir → `blender_cabinet_kit.py` ile Blender'da kurulur (`kit.import_layout()`,
-`kit.flatten()` …). Ölçüler `TARGET_SPACE` / `PLAN` sabitlerinde ve JSON'da; tek yerden değişir.
+Özet: `panel_separator_designer.html` (tarayıcı) ile **modüller** ve içlerindeki parçalar
+çizilir → `panel_layout.json` (v4) export edilir → `blender_cabinet_kit.py` kurar
+(`kit.import_layout()`, `kit.flatten()` …) → `cut_optimizer.py` kesim planını çıkarır.
+Ölçüler `TARGET_SPACE` / `PLAN` sabitlerinde ve JSON'da; tek yerden değişir.
+
+### Bu hatta özgü tuzaklar
+
+- **Modül koordinatları YERELDİR.** `modules[].verticals[].x` modülün origin'ine göredir,
+  nişe göre değil. Dünya koordinatı `modül.x + yerel`. Üst seviyedeki
+  `verticals/horizontals/backs/doors` bunun dünya koordinatlı türevidir — **ikisini
+  karıştırma**, `modules[]` varsa asıl kaynak odur.
+- **Parça kimliğini yalnız kit üretir** (`sort_parts` · `module_id` · `_KIND_TAG`):
+  `M1_Vsep_1`, `M1_Case_L` … Kesim planı bu kimlikle eşleşir ve obje adı
+  `<önek><kimlik>__<kaynak levha>` buradan türer. Sıralamayı ya da adlandırmayı
+  `cut_optimizer` içinde tekrar yazarsan plan sessizce yanlış parçayı raporlar,
+  renk kodu da tutmaz. Talep listesi için `kit.demand_list()` kullan.
+- **`nesting.py` bpy'siz kalmalı.** Hiçbir import'u yok; kesim koordinatları tek
+  kaynaktan hem Blender overlay'ine hem rapora gidiyor. İçine `import bpy` girerse
+  Blender'sız test edilebilirlik ölür. En ucuz regresyon: `SheetNesting` üzerinde birkaç
+  yerleşim yapıp `validate()`'in boş liste döndüğünü görmek.
+- **Stok sahneden değil dosyadan.** `raw_parts_inventory.json` tek kaynak;
+  `load_stock()` onu okur, `optimize()` bu sayede Blender olmadan koşar. Sahneden
+  tazelemek için `save_stock(read_stock())`. Stok listesini koda gömme.
+- **Arkalığın iki hali var** (`autofit`): izleyen → iç kutuyu kaplar, modül zarfına
+  girmez; serbest → modül sınırını tanımlar. İkisini birleştirirsen gövde toggle'ında
+  modül kutusu her seferinde 2×kalınlık küçülüp salınıma girer.
+- **Derinlik konvansiyonu tek yerde:** `kit._params(L)` → `back_plane`. Parçalar
+  `back_plane − derinlik .. back_plane`, arkalık `back_plane .. D`. Başka yerde elle
+  `D − x` yazma; arkalıklı layout'ta işaret hatası duvarın içine taşırır.
+- **`importlib.reload(kit)` öncesi `kit.stop_serve()`** — yoksa eski timer/thread asılı kalır.
 
 ## 3D metin animasyonu deseni (bu projede yerleşik workflow)
 

@@ -1,133 +1,256 @@
 # SYSTEM.md — Parametrik Niş Dolabı Sistemi
 
-Koridordaki nişin sağ duvarına, eldeki 18 mm suntalam panellerden kurulacak modüler
-kitaplık/dolap için uçtan uca **parametrik tasarım hattı**. Tasarım tarayıcıda bir HTML
-aracıyla çizilir → JSON olarak export edilir → Blender'da bir Python kiti bu JSON'u okuyup
-3B modeli kurar. Ölçüler değişince tek yaptığın export'u yenileyip yeniden import etmek.
+Koridordaki nişin sağ duvarına, **elde fiilen bulunan** panellerden kurulacak modüler
+dolap için uçtan uca hat: tasarım tarayıcıda çizilir → JSON export edilir → Blender'da
+bir Python kiti 3B modeli kurar → kesim optimizasyonu hangi parçanın hangi ham levhadan
+çıkacağını hesaplar.
 
 ```
-┌─────────────────────────┐    panel_layout.json     ┌──────────────────────────┐
-│ panel_separator_designer │  ───────────────────►    │  blender_cabinet_kit.py  │
-│  (tarayıcı, HTML/JS)     │   (v2, mm)               │  (Blender bpy, MCP)      │
-│  ayraç çiz / trim / depth│  ◄───────────────────    │  kit.import_layout()     │
-└─────────────────────────┘   import (geri yükle)     │  kit.flatten() ...       │
-                                                       └──────────────────────────┘
+┌──────────────────────────┐  panel_layout.json  ┌──────────────────────────┐
+│ panel_separator_designer │ ──── v4, mm ──────► │  blender_cabinet_kit.py  │
+│  (tarayıcı, HTML/JS)     │ ◄─── import ─────── │  import_layout / flatten │
+│  modül · ayraç · arkalık │                     └───────────┬──────────────┘
+│  kapak · cetvel/kılavuz  │                                 │ demand_list()
+└──────────────────────────┘                                 ▼
+                          raw_parts_inventory.json  ┌──────────────────────┐
+                          (stok + ön-atamalar) ───► │   cut_optimizer.py   │
+                                                    │   + nesting.py       │
+                                                    └──────────────────────┘
+                                                       design_option, rapor
 ```
 
 ---
 
-## 1. Tasarım aracı — `panel_separator_designer.html`
+## 1. Temel kavram: modül
 
-Standalone HTML (çift tıkla açılır). Nişin **cephesini** düzenlersin; araç net açıklıkları
-ölçer ve JSON üretir.
+**Her parça bir modüle aittir.** Modül, kendi origin'i (`x,z`) ve gabarisi (`w,h`) olan
+bir *mini niş*tir; üyelerinin koordinatları **modüle görelidir**. Bu yüzden modülü
+taşımak yalnız origin'i değiştirir, içerik hiç dokunulmadan kalır. Blender karşılığı
+birebir: modül = kendi koleksiyonu, origin = o koleksiyonun ofseti.
 
-- **Ayraç (separator):** dikey ve yatay. Cephede sürüklenir ya da listeden mm girilir.
-  - Ortadaki yuvarlak tutamaç = ayracı **kaydırır**.
-  - Uçlardaki kare tutamaçlar = ucu **trim/extend** eder (tam boy olmak zorunda değil).
-    Uçlar karşı ayraçlara ve çerçeveye **snap**'ler (yeşil snap çizgisi).
-- **Parça derinliği:** her ayraç satırında ayrı **derinlik (mm)** input'u (accent renkli).
-  Üstteki "Derinlik — varsayılan" yeni parçalara uygulanır; parça bunu ezebilir.
-- **Seçim vurgusu:** cephede bir ayracı seçince ait olduğu kart (Dikey/Yatay) ve satırı
-  vurgulanır; satıra tıklayınca da seçilir.
-- **Sehim uyarısı:** bir rafın *desteklenmeyen açıklığı* (kendi uçları + onu kesen dikey
-  ayraçlar arasındaki en büyük boşluk) 800 mm'yi geçerse kırmızı yanar.
-- **Export:** JSON kopyala / indir. **Import:** dosya yükle ya da yapıştır (v2 + eski v1).
+İki kural modülün ölçüsünü belirler:
 
-## 2. Veri formatı — `panel_layout.json` (v2, birim: mm)
+- **Dıştan dışa.** Modül kutusu, içindeki parçaların en dış sınırıdır; ayrıca
+  saklanmaz, her düzenlemeden sonra içerikten türer (`fitModule`). Gövde bu kutunun
+  *içine* oturur, dışarı taşmaz — gövdeyi açıp kapamak dış ölçüyü değiştirmez.
+- **Geometri serbest büyür.** Parçaların hareket sınırı modül değil **niş**tir. Bir rafı
+  modül kenarının ötesine çekersen kutu peşinden büyür.
+
+## 2. Tasarım aracı — `panel_separator_designer.html`
+
+Standalone HTML. `kit.serve()` açıkken `http://localhost:9877/` üzerinden de servis edilir.
+
+### İki seviyeli düzenleme
+
+Clutter'ı düşüren asıl kural: aynı anda tek seviye düzenlenir.
+
+- **Niş seviyesi** — yalnız modüller görünür/taşınır. Üyeleri kilitli ve sönük, tutamaç
+  çizilmez. Modül etiketinden sürüklenir; kenarları kılavuzlara, niş çerçevesine ve
+  diğer modüllerin kenarlarına yapışır. **Modüller birbirinin üstüne binemez** (eksen
+  ayrık çözüm: çakışan bileşen reddedilir, diğeri uygulanır → komşusuna dayanır ama
+  boyunca kaymayı sürdürür).
+- **Modül içi** — etikete çift tık (ya da karttaki ok) ile girilir, `Esc` ile çıkılır.
+  Yalnız o modülün parçaları düzenlenir; yan paneldeki listeler de ona filtrelenir.
+
+### Parçalar
+
+| Parça | Nasıl | Not |
+|---|---|---|
+| Dikey ayraç / yatay raf | Ortadaki yuvarlak tutamaç kaydırır, uçtaki kareler trim/extend eder | Satırda ayrı **derinlik** alanı |
+| **Arkalık** | `Arkalık` düğmesi ya da sağ tık menüsü | Aşağıya bak — iki hali var |
+| **Kapak** | Boş göze **çift tık** → göz ağzına oturur | Menteşe tarafı (sol/sağ/üst/alt) kenarda işaretli |
+| **Gövde** | Modül kartının açık görünümündeki onay kutusu | Modülün kendi yan/alt/üst panelleri |
+
+**Kapak oturumu:** *tam örtü* ayraçların yarısını örter, komşu kapakla arasında
+`door_gap` bırakır; *gömme* göz ağzının içine boşlukla girer. Göz ağzını `cellAt()`
+dört yönde ışın tarayarak bulur (ayraçlar kısmi olabildiği için doğru sonuç verir).
+
+**Arkalığın iki hali** — biri sınırı tanımlar, diğeri izler:
+
+- **İzleyen** (`autofit: true`) — düğmeyle eklenmiş; iç kutuyu kaplar, gövde açılıp
+  kapandıkça ona uyar. Modül zarfına **girmez**.
+- **Serbest** (`autofit: false`) — kenarına elle dokunulmuş (satırdaki ölçü ya da tuvalde
+  sürükleme); sıradan geometri olur, zarfa girer ve **modül sınırını tanımlar**.
+
+> Bir arkalık aynı anda hem sınırı tanımlayıp hem sınırı izleyemez: izleseydi gövde
+> toggle'ında kutu her seferinde 2×kalınlık küçülüp salınıma girerdi. Satırdaki ⟲/□
+> anahtarı hangi halde olduğunu gösterir ve elle çevirir.
+
+### Cetvel, kılavuz, snap
+
+- Üstte ve solda mm cetveli; adım ölçeğe göre 10–1000 arası seçilir (çizgi ~8 px altına
+  düşmez).
+- Cetvelden sürükleyerek kılavuz çekilir. Her kılavuz cetvelde ölçüsüyle işaretlidir;
+  **etikete tıklayınca sayısal giriş** açılır (Enter uygular, Esc vazgeçer). Kılavuz
+  çizgisine çift tık da aynı düzenleyiciyi açar, sağ tık siler.
+- Snap toleransı `min(9 px, 20 mm)` — kaba ölçekte mıknatıs alanı taşmasın diye.
+  Yapıştığında hedefin **tam değeri** alınır; yapışma çizgisi yalnız gerçekten
+  yapışıldığında çizilir.
+- **Kılavuz → merkez ekseni**, **yüz yapışması → fiziksel temas** (gövde iç yüzü, komşu
+  panelin yüzü). İkisi karıştırılırsa sonuç imlecin son birkaç pikseline bağlı kalır.
+
+### Diğer
+
+- **Sağ tık menüsü** dört bağlama göre değişir: parça, modül içi boşluk, modül, boş niş.
+- **Kopyala/yapıştır** `Ctrl+C/V/D`, sil `Del`. Modül adı Blender'da koleksiyon adı
+  olduğu için benzersizlik zorlanır: `M1` → `M1-kopya` → `M1-kopya-2`.
+- **Geri/ileri al** `Ctrl+Z` / `Ctrl+Shift+Z`, 10 adım. Sürükleme sürerken adım
+  harcanmaz — tüm sürükleme tek adımdır.
+- **Kilit** (taşınamaz/girilemez) ve **gizle** (çizimden kalkar, **dışa aktarımdan
+  kalkmaz** — görünürlüğü Blender'da koleksiyon ayarlarından yönetirsin).
+- **Sehim uyarısı:** rafın desteklenmeyen açıklığı 800 mm'yi geçerse kırmızı yanar.
+- **Derinlik bütçesi:** niş sabit hacim; arkalık varsa gövdenin arka hizası `back_plane`e
+  çekilir. Taşma, dış çerçeveyle çakışma ve modül binişmeleri özet kartında uyarılır.
+
+## 3. Veri formatı — `panel_layout.json` (v4, mm)
 
 ```json
 {
-  "type": "panel_layout", "version": 2, "units": "mm",
-  "niche":  { "W": 3100, "H": 2400 },
-  "params": { "depth": 300, "thickness": 18, "outer_frame": true },
-  "verticals":   [ { "x": 1033, "z0": 18, "z1": 2382, "depth": 300, "length": 2364 } ],
-  "horizontals": [ { "z": 500, "x0": 18, "x1": 3082, "depth": 100, "length": 3064,
-                     "max_unsupported_span": 1034 } ]
+  "type": "panel_layout", "version": 4, "units": "mm",
+  "niche":  { "W": 3100, "H": 2400, "D": 300 },
+  "params": { "depth": 300, "thickness": 18, "outer_frame": true,
+              "frame_thickness": 18, "back_thickness": 10, "back_plane": 290,
+              "door_thickness": 18, "door_gap": 3, "door_mode": "overlay" },
+  "modules": [
+    { "name": "M1", "x": 36, "z": 1191, "w": 1500, "h": 38,
+      "carcass": true, "locked": false, "hidden": false, "thickness": 18,
+      "verticals":   [ { "x": 500, "z0": 0, "z1": 2000, "depth": 290 } ],
+      "horizontals": [ { "z": 9, "x0": 0, "x1": 600, "depth": 300,
+                         "length": 600, "max_unsupported_span": 600 } ],
+      "backs":       [ { "x0": 18, "x1": 1500, "z0": 18, "z1": 38,
+                         "width": 1482, "height": 20, "autofit": false } ],
+      "doors":       [ { "x0": 0, "x1": 500, "z0": 0, "z1": 700,
+                         "hinge": "left" } ] }
+  ],
+  "verticals": [], "horizontals": [], "backs": [], "doors": [],
+  "checks": { "depth_over_mm": 10, "door_protrusion_mm": 0 }
 }
 ```
 
-- `niche.W/H` — nişin cephe genişliği/yüksekliği.
-- `params.depth` — **varsayılan** derinlik; `params.thickness` — panel kalınlığı;
-  `outer_frame` — dış çerçeve (sol/sağ/alt/üst) panel olarak kurulsun mu.
-- `verticals[]` — dikey ayraçlar: `x` (soldan merkez), `z0..z1` (alt/üst uç), `depth` (parça).
-- `horizontals[]` — yatay raflar: `z` (alttan merkez), `x0..x1` (sol/sağ uç), `depth` (parça).
-- `depth` alanı parça bazında; yoksa kit `params.depth`'e düşer. `length`/`max_unsupported_span`
-  araç tarafından hesaplanır (referans; kit yeniden hesaplar).
+**Kritik ayrım:** `modules[]` içindeki koordinatlar **modüle görelidir**. Üst seviyedeki
+`verticals/horizontals/backs/doors` ise aynı parçaların **dünya koordinatındaki** türevidir
+(her birinde `module` etiketi vardır). Bu ikilik bilinçli: modül farkındalığı olmayan
+tüketiciler (eski script, dış araç) bozulmadan çalışmaya devam eder.
 
-## 3. Blender kiti — `blender_cabinet_kit.py`
+- `params.back_plane` — gövdenin arka hizası (`depth − back_thickness`). Arkalık yoksa
+  `depth`'e eşittir.
+- `params.door_mode` — `overlay` (tam örtü, öne taşar) | `inset` (gömme, niş içine girer).
+- `backs[].autofit` — izleyen mi serbest mi (bkz. §2).
+- `checks` — araç tarafından hesaplanan uyarılar (referans; kit yeniden hesaplar).
 
-Oturum başına bir kez yükle (MCP `execute_blender_code` içinden):
+**Geriye uyum:** v1/v2/v3 dosyalar hâlâ yüklenir. Modülsüz layout, origin'i `(0,0)` olan
+tek modüle sarılır; koordinatlar aynen geçerli kalır.
+
+## 4. Blender kiti — `blender_cabinet_kit.py`
+
+Oturum başına bir kez yükle:
 
 ```python
 import sys, importlib
 P = r"C:/Users/ONCUOGLU/Documents/Kadir/projects/blenderClaude"
 if P not in sys.path: sys.path.append(P)
 import blender_cabinet_kit as kit
-importlib.reload(kit)          # dosyadaki son hali al
+importlib.reload(kit)          # önce kit.stop_serve() — canlı server açıksa
 ```
-
-### Metodlar
 
 | Metod | İş |
 |---|---|
-| `import_layout(path=None, clear=True, context=True, plan=True)` | JSON'dan dik dolabı kurar; opsiyonel hedef hacim + plan duvarları |
-| `flatten(gap=60, y0=-700, sort=True, clear=True)` | Panellerin yere yatık, yan yana kopyaları (kesim önizleme) |
-| `build_context()` | Sabit hedef hacim (niş sınırı + kabin duvarı + zemin) |
-| `build_plan()` | Uç duvarlar + kapı boşlukları + lento (kapı üstü) |
-| `rebuild(**flatten_kw)` | `import_layout` + `flatten` (en sık iterasyon) |
-| `summary()` | Sahne durumu (yıkıcı değil) |
-| `clear_scene()` / `clear_flat()` | Her şey / yalnız yatık dizilim |
-
-**Planı bozmadan yalnız dolabı güncelle:**
-`kit.import_layout(clear=False, context=False, plan=False)`
+| `import_layout(path, clear, context, plan, data, dest_coll, prefix, deco)` | JSON'dan dolabı kurar; v4'te her modül kendi alt koleksiyonuna |
+| `demand_list(L)` | Layout → kesim talebi `[{id, role, len, depth, thk, max_len, min_len, module}]` |
+| `module_carcass(m, P)` | Modülün gövde panelleri (modül yereli) — hem kurmaya hem talebe kaynak |
+| `flatten(gap, y0, sort, clear)` | Panellerin yere yatık kopyaları (kesim önizleme) |
+| `build_context()` / `build_plan()` | Hedef hacim / koridor uç duvarları + kapı boşlukları |
+| `rebuild(**kw)` · `summary()` · `clear_scene()` · `clear_flat()` | — |
+| `serve(port=9877)` / `stop_serve()` | Canlı güncelleme kanalı (§6) |
 
 ### Koleksiyonlar
 
-- `Designed_Cabinet` — dik kurulan dolap panelleri
-- `Cut_Layout_Flat` — yere yatık, yan yana kopyalar
-- `Target_Space` — sabit hedef hacim (niş sınırı wireframe, kabin duvarı, zemin)
-- `Plan_Context` — koridor uç duvarları + kapı boşlukları
+- `Designed_Cabinet` — dik kurulan dolap. v4'te **iç içe**: modül başına bir alt
+  koleksiyon (`M1`, `M2` …), niş çerçevesi üst koleksiyonda.
+- `Live_Preview` — canlı güncelleme buraya kurar (`Live_` önekiyle), `Designed_Cabinet`'a
+  dokunmaz.
+- `Cut_Layout_Flat` · `Target_Space` · `Plan_Context` · `design_option` · `Nesting_Overlay`
 
-### Sabitler (parametreler tek yerde)
+### Adlandırma sözleşmesi (izlenebilirliğin taşıyıcısı)
 
-- `TARGET_SPACE` — hedef hacim: `W/H/D`, `corridor_D`, `wall_t`, `floor_t`.
-  **Dolap ölçülerinden bağımsız**, odanın kendisi. Sahada ölçülünce buradan güncellenir.
-- `PLAN` — koridor bağlamı: `corridor_width`, `door_height`, `openings[]`
-  (`wall: left_end|right_end`, `gap_from_wall`, `width`). Karşı duvar (4.) YOK — basit tutuldu.
+Parça kimliği modül kapsamlıdır ve dış önekten bağımsızdır: `M1_Vsep_1`, `M1_Shelf_2`,
+`M1_Back_1`, `M1_Door_1`, `M1_Case_L`. Sahne adı `<önek><kimlik>`, optimizasyon
+çıktısında `<önek><kimlik>__<kaynak levha>`.
 
-## 4. Koordinat ve konvansiyonlar
+> Kimliği üreten tek yer `kit`tir (`sort_parts` · `module_id` · `_KIND_TAG`). Talep
+> listesi ile sahneye kurma aynı sıralamayı kullanmak zorundadır; ayrışırlarsa kesim
+> planı sessizce yanlış parçayı raporlar ve renk kodu tutmaz.
 
-- **Eksenler:** X = genişlik (nişin boyu), Z = yükseklik, Y = derinlik. Birim mm→m (`×0.001`).
-- **Derinlik ARKA duvara dayalı:** her panelin arkası `Y=D`'de hizalı; derinlik öne (koridora,
-  `−Y` yönü) uzar → `Y aralığı = (D − derinlik) .. D`. Sığ panel içeride kalır, derin panel taşar.
-- **Kabin duvarı** `Y = D..D+wall_t` (arkada); koridor/geçiş `Y < 0` (önde, yatık kopyalar orada).
+`deco(pid, role) -> (materyal, ad_eki)` kancası geometriyi tek builder'da tutarken renk
+kodu ve `__levha` ekini dışarıdan verir — `cut_optimizer` bunu kullanır.
 
-## 5. Kritik tuzak — `undo_push`
+## 5. Koordinat ve konvansiyonlar
 
-Bu Blender-MCP kurulumunda `bpy.data.objects.new` + `collection.objects.link` ile yaratılan
-objeler, işlem **bir undo adımına yazılmazsa** bir sonraki `execute_blender_code` çağrısında
-**kaybolur** (mesh'ler öksüz kalır, obje sayısı 0'a düşer). Çözüm: her üretici/yıkıcı işlemin
-sonunda `bpy.ops.ed.undo_push(message=...)`. Kit bunu tüm metodlarında zaten yapar.
+- **Eksenler:** X = genişlik, Z = yükseklik, Y = derinlik. Birim mm→m (`×0.001`).
+- **Derinlik arkaya dayalı:** parçalar `back_plane − derinlik .. back_plane` arasında.
+  Arkalık varsa `back_plane = D − back_thickness`; arkalığın kendisi
+  `back_plane .. D` arasında duvara dayanır. Bu ayrım olmasa arkalık duvarın içine girerdi.
+- **Kapak:** tam örtü `−door_t .. 0` (cepheden koridora taşar), gömme `0 .. door_t`.
+- **Kabin duvarı** `Y = D..D+wall_t`; koridor `Y < 0`.
+- Tek kaynak `kit._params(L)` — derinlik konvansiyonunu başka yerde elle yazma.
 
-## 6. Canlı güncelleme (opsiyonel, MVP)
+## 6. Canlı güncelleme
 
-Tarayıcıdaki araç, değişiklikleri Blender'a gerçek zamanlı gönderebilir — MCP'den **ayrı** bir kanal.
+MCP'den (9876) **ayrı** bir kanal.
 
-- Blender: `kit.serve(port=9877)` → yerel HTTP server + `bpy.app.timers` başlatır. `kit.stop_serve()` durdurur.
-- `GET /` tasarım aracını servis eder (aynı origin → CORS yok); `POST /layout` layout JSON'unu alır.
-- Thread-güvenliği: server thread yalnız kuyruğa yazar; timer (ana thread) kuyruğu boşaltıp
-  `import_layout(data=..., clear=False, context=False, plan=False)` ile **yalnız dolabı** günceller.
-- HTML: export bar'ında "Canlı" toggle + "Blender'a gönder" butonu; canlı açıkken her değişiklik
-  (sürükleme dahil) ~80 ms debounce ile POST edilir.
-- Kullanım: `kit.serve()` → tarayıcıda **http://localhost:9877/** → "Canlı"yı işaretle.
-- Sınırlar: claude.ai Artifact'ten çalışmaz (CSP); `importlib.reload` öncesi `kit.stop_serve()`;
-  her uygulama bir `undo_push` ekler.
+- Blender: `kit.serve(port=9877)` → yerel HTTP server + `bpy.app.timers`.
+- `GET /` tasarım aracını servis eder (aynı origin → CORS yok); `POST /layout` layout alır;
+  `GET /health` kuyruk durumu.
+- Thread-güvenliği: server thread yalnız kuyruğa yazar; timer (ana thread) kuyruğu
+  boşaltıp **en son** payload'ı uygular (ara haller atlanır).
+- Hedef `Live_Preview` koleksiyonu, `Live_` öneki — `Designed_Cabinet` korunur.
+- HTML'de "Canlı" toggle; her değişiklik ~80 ms debounce ile POST edilir.
+- Sınırlar: claude.ai Artifact'ten çalışmaz (CSP); `importlib.reload` öncesi
+  `kit.stop_serve()`; her uygulama bir `undo_push` ekler.
 
-## 7. Tipik akış
+## 7. Kesim optimizasyonu — `cut_optimizer.py` + `nesting.py`
 
-1. `panel_separator_designer.html` aç, nişi (W/H/derinlik/kalınlık) gir, ayraçları çiz,
-   gerekirse uçları trimle ve parça derinliklerini ayarla.
-2. **Export → JSON indir** → `panel_layout.json` (proje köküne).
-3. Blender'da kiti yükle, `kit.import_layout()` (ilk kez: hedef hacim + plan + dolap).
-4. İterasyon: aracı güncelle, export'u yenile, `kit.import_layout(clear=False, context=False, plan=False)`.
-5. Kesim önizleme: `kit.flatten()`.
+Bir tasarımı alır, **elde fiilen bulunan** levhalarla en az fire ve en az kesimle nasıl
+üretileceğini hesaplar; sonucu `design_option` koleksiyonunda kurar ve `DESIGN_OPTION.md`
+raporunu yazar.
+
+- **Stok tek kaynağı `raw_parts_inventory.json`** — koda ya da sahneye gömülü değil.
+  `load_stock()` dosyadan okur (varsayılan), `read_stock()` sahneden, `save_stock()`
+  sahneyi dosyaya yazar. Bu yüzden `optimize()` **Blender olmadan** koşturulabilir.
+- `nesting.py` hiçbir şey import etmez (**bpy'siz**) — bu bilinçli: kesim koordinatları
+  tek kaynaktan (`rects()`) hem Blender overlay'ine hem rapora hem ileride SVG/DXF'e
+  gider. İçine `import bpy` girerse bu özellik ölür. `validate()` çakışma/sınır taşması
+  döndürür; en ucuz regresyon testi budur.
+- Talep listesi `kit.demand_list()`'ten gelir: dikey/yatay **ve** arkalık, kapak,
+  **modül gövde panelleri** — hepsi levhadan çıkan gerçek parçalardır.
+- **Kısıt/serbestlik:** sert → parça derinliği, raf z-seviyeleri, raf boyları, gövde ve
+  arkalık/kapak boyları. Serbest → yalnız dikey boyu (`tol_hi`, ±%20) ve kalınlık ikamesi
+  (`thk_tol_mm`, şu an fiilen kısıt değil). Dikeyin üst sınırı **modülün yüksekliği**,
+  alt sınırı üstüne oturan en yüksek rafın yüzü (raf boşta kalmasın).
+- **Renk kodu:** `Raw_Flat_Manual`, `design_option` ve `Nesting_Overlay` aynı kaynak-levha
+  rengini paylaşır; obje adı `__<levha>` ile biter.
+- `fixtures` (envanter dosyasında) — "stoktaki şu levha zaten bu ölçüde bitmiş bir
+  kapak/çekmece", yani ön-atama. `load_fixtures()` ile okunur; **eşleştirme mantığı henüz
+  bağlanmadı.**
+
+```python
+import cut_optimizer as opt
+opt.run()                       # optimize → design_option → stok renk kodu → rapor
+opt.optimize()                  # yalnız hesap (Blender gerekmez)
+opt.save_stock(opt.read_stock())  # sahnedeki stoku envanter dosyasına yaz
+```
+
+## 8. Kritik tuzak — `undo_push`
+
+`bpy.data.objects.new` + `collection.objects.link` ile yaratılan objeler, işlem **bir undo
+adımına yazılmazsa** bir sonraki `execute_blender_code` çağrısında **kaybolur** (mesh'ler
+öksüz kalır, obje sayısı 0'a düşer). Her üretici/yıkıcı işlemin sonunda
+`bpy.ops.ed.undo_push(message=...)`. Kit bunu tüm metodlarında zaten yapar.
+
+## 9. Tipik akış
+
+1. Tasarım aracını aç (`kit.serve()` sonrası `http://localhost:9877/`).
+2. Niş ölçülerini gir → **Modül ekle** → modüle gir (çift tık) → ayraç/raf/arkalık/kapak.
+3. "Canlı"yı işaretle → değişiklikler `Live_Preview`'a düşer.
+4. Sonucu kalıcılaştır: **JSON indir** → `panel_layout.json`, sonra `kit.import_layout()`.
+5. Kesim planı: `opt.run()` → `design_option` + `DESIGN_OPTION.md`.
