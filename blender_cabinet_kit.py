@@ -336,9 +336,21 @@ def clear_flat():
     return {"cleared": None}
 
 MIRROR_FRAME = {"vL_x": 1066, "vR_x": 1806, "z0": 214, "z1": 1743, "thickness_mm": 6.0}
-DOOR_BAY = {"x0": 2340, "x1": 3100, "z_shelf": 1620, "z_top_vertical_x": 2340,
-            "door_w": 376.5, "door_h": 369.0, "door_t": 15.0}
 BACK_T = 8.0        # mm — free standing arkalık kalınlığı
+
+# Ham parçadan devşirilen kapak/çekmece — her biri bir kolonun ("x0,x1") ALT sınırı
+# ("bottom_z", o yüksekliği tam kapatacak bir raf zaten orada olmalı — bkz. panel_layout.json)
+# üzerine, kendi gerçek ölçüsüyle (w,h,t) oturur; genişlikte kolon içinde ORTALANIR.
+FIXTURES = [
+    {"name": "Door_1",   "source": "group_44", "x0": 534,  "x1": 1066, "bottom_z": 1208,
+     "w": 376.5, "h": 369.0, "t": 15.0},
+    {"name": "Door_2",   "source": "group_47", "x0": 1806, "x1": 2340, "bottom_z": 900,
+     "w": 376.5, "h": 369.0, "t": 15.0},
+    {"name": "Drawer_3", "source": "group_39", "x0": 534,  "x1": 1066, "bottom_z": 1041,
+     "w": 263.0, "h": 149.0, "t": 20.0},
+    {"name": "Door_4",   "source": "group_38", "x0": 1806, "x1": 2340, "bottom_z": 616,
+     "w": 502.0, "h": 263.0, "t": 20.0},
+]
 
 
 def _back_heights(L=None):
@@ -403,21 +415,23 @@ def build_mirror(L=None, coll_name=None, back_t=BACK_T):
     return ob.name
 
 
-def build_doors(L=None, coll_name=None):
+def build_fixtures(L=None, coll_name=None, fixtures=None):
+    """FIXTURES listesindeki kapak/çekmeceleri kendi gerçek ölçüsüyle, hedef
+    kolonda ORTALANMIŞ ve `bottom_z`'deki rafın üstüne oturmuş biçimde kurar.
+    Cepheden koridora taşan overlay montaj (bkz. front_range)."""
     L = L or load_layout()
-    B = DOOR_BAY
+    t = float(L["params"]["thickness"])
     coll = _coll(coll_name or ASSEMBLY_COLL)
     mat = _wood()
-    slack = (B["x1"] - B["x0"]) - 2 * B["door_w"]
-    xL0 = B["x0"] + slack / 2
-    xL1 = xL0 + B["door_w"]
-    xR0, xR1 = xL1, xL1 + B["door_w"]
-    shelf_top = B["z_shelf"] + float(L["params"]["thickness"]) / 2
-    z0, z1 = shelf_top, shelf_top + B["door_h"]
-    y0, y1 = front_range(B["door_t"])       # cepheden koridora taşan overlay kapak
     names = []
-    for suffix, (dx0, dx1) in (("L__group_44", (xL0, xL1)), ("R__group_47", (xR0, xR1))):
-        ob = _box(coll, mat, "Door_right_%s" % suffix, dx0, dx1, y0, y1, z0, z1)
+    for f in (fixtures if fixtures is not None else FIXTURES):
+        slack = (f["x1"] - f["x0"]) - f["w"]
+        x0 = f["x0"] + slack / 2
+        x1 = x0 + f["w"]
+        z0 = f["bottom_z"] + t / 2
+        z1 = z0 + f["h"]
+        y0, y1 = front_range(f["t"])
+        ob = _box(coll, mat, "%s__%s" % (f["name"], f["source"]), x0, x1, y0, y1, z0, z1)
         names.append(ob.name)
     return names
 
@@ -427,7 +441,7 @@ def build_extras(L=None):
     bu yüzden ayna/kapı/arkalık gibi JSON dışı ekler her import_layout() çağrısından
     SONRA yeniden kurulmalı. Tek çağrıda üçünü de yeniden ekler (idempotent)."""
     L = L or load_layout()
-    return {"backs": build_backs(L), "mirror": build_mirror(L), "doors": build_doors(L)}
+    return {"backs": build_backs(L), "mirror": build_mirror(L), "fixtures": build_fixtures(L)}
 
 
 def rebuild(**flatten_kw):

@@ -90,7 +90,7 @@
       "max_unsupported_span": 534
     },
     {
-      "z": 1200,
+      "z": 1290,
       "x0": 1806,
       "x1": 2340,
       "depth": 300,
@@ -176,6 +176,22 @@
       "depth": 300,
       "length": 760,
       "max_unsupported_span": 760
+    },
+    {
+      "z": 1041,
+      "x0": 534,
+      "x1": 1066,
+      "depth": 300,
+      "length": 532,
+      "max_unsupported_span": 532
+    },
+    {
+      "z": 616,
+      "x0": 1806,
+      "x1": 2340,
+      "depth": 300,
+      "length": 534,
+      "max_unsupported_span": 534
     }
   ]
 }
