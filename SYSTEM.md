@@ -19,6 +19,9 @@ bir Python kiti 3B modeli kurar → kesim optimizasyonu hangi parçanın hangi h
                                                        design_option, rapor
 ```
 
+Kit'in fonksiyonları ayrıca Blender'ın N-kenar çubuğunda parametrik düğmeler olarak
+durur (`blender_snippets/` → **Param** sekmesi, §10) — hattı sürmek için kod yazmak şart değil.
+
 ---
 
 ## 1. Temel kavram: modül
@@ -139,7 +142,8 @@ yayılır, kutu rafa göre büyür, modül şişerdi. Uyum her `fitModule`'da ye
       "carcass": true, "locked": false, "hidden": false, "thickness": 18,
       "verticals":   [ { "x": 500, "z0": 0, "z1": 2000, "depth": 290 } ],
       "horizontals": [ { "z": 9, "x0": 0, "x1": 600, "depth": 300,
-                         "length": 600, "max_unsupported_span": 600 } ],
+                         "length": 600, "max_unsupported_span": 600,
+                         "fit": "between" } ],
       "backs":       [ { "x0": 18, "x1": 1500, "z0": 18, "z1": 38,
                          "width": 1482, "height": 20, "autofit": false } ],
       "doors":       [ { "x0": 0, "x1": 500, "z0": 0, "z1": 700,
@@ -159,6 +163,9 @@ tüketiciler (eski script, dış araç) bozulmadan çalışmaya devam eder.
   `depth`'e eşittir.
 - `params.door_mode` — `overlay` (tam örtü, öne taşar) | `inset` (gömme, niş içine girer).
 - `backs[].autofit` — izleyen mi serbest mi (bkz. §2).
+- `horizontals[].fit` — rafın uyum kipi: `between` | `full` | `free` (bkz. §2). **Alan
+  yoksa `free`** varsayılır; kip eklenmeden önce kaydedilmiş tasarımlar açılınca oynamaz.
+  `x0`/`x1` her zaman yazılır — tüketici kipi bilmek zorunda değil, hesaplanmış ölçüyü okur.
 - `checks` — araç tarafından hesaplanan uyarılar (referans; kit yeniden hesaplar).
 
 **Geriye uyum:** v1/v2/v3 dosyalar hâlâ yüklenir. Modülsüz layout, origin'i `(0,0)` olan
@@ -258,6 +265,12 @@ MCP'den (9876) **ayrı** bir kanal.
   tarayıcının kapanması ya da Blender'ın yeniden başlaması tasarımı düşürmez.
   Kesim optimizasyonunun varsayılan kaynağı budur (bkz. §7): "gördüğün şeyi optimize et"
   için ayrıca dosya export etmen gerekmez.
+- ⚠️ **`live_layout.json` düz layout DEĞİL, sarmalayıcıdır:**
+  `{"type": "live_layout_cache", "at": ..., "layout": {...}}`. `kit.live_layout()` bunu
+  açar; `kit.load_layout()` **açmaz** — o dosyayı doğrudan `import_layout(path=...)`'a
+  verirsen `modules[]` görünmez, v1–v3 düz-liste yoluna düşülür ve **hata vermeden**
+  neredeyse boş bir dolap kurulur. Canlı tasarıma daima `live_layout()` /
+  `opt.resolve_layout("live")` üzerinden eriş.
 - **Kanal durumu tek adresten:** `kit.live_status()` → port, server/timer canlı mı,
   kuyrukta kaç payload, son gelen tasarım. "Blender'a bir şey gelmiyor" bununla teşhis edilir.
 - Server/kuyruk durumu modül global'lerinde değil, `bpy.app.driver_namespace` içindeki
@@ -372,3 +385,36 @@ adımına yazılmazsa** bir sonraki `execute_blender_code` çağrısında **kayb
 
 Adım 5 için ayrıca dosya export etmeye gerek yok — `opt.run()` varsayılan olarak
 ekrandaki canlı tasarımı alır ve girdisini arşive kendisi yazar.
+
+Adımların çoğu Blender içinden, kod yazmadan da yapılabilir → §10.
+
+## 10. Panel arayüzü — `blender_snippets/` (Param Runner paketi)
+
+Kit fonksiyonlarını Blender'ın N-kenar çubuğunda **parametrik düğmelere** çevirir:
+3D görünüm → `N` → **Param** sekmesi.
+
+**Param Runner** ayrı bir repodadır (`F:\PROGRAMCILIK\blenderParamRunner`) ve
+**jeneriktir** — bu projeyi bilmez. Bağ tek yönlü kurulur: `blender_snippets/_pack.py`
+kendi `sys_path`'ini `__file__`'dan türetip bildirir, eklenti de onu `sys.path`'e ekler.
+
+> Eklentinin içine `import blender_cabinet_kit` girerse tasarım bozulmuş demektir.
+> Projeye özgü her şey bu klasörde kalır.
+
+| Snippet | Panelde | Not |
+|---|---|---|
+| `cabinet.import_layout` | Dolap → Planı İçe Aktar | Kaynak: Otomatik / Canlı tasarım / Dosyadan |
+| `cabinet.clear_scene` | Dolap → Her Şeyi Sil | Onay kutusu işaretlenmeden çalışmaz |
+
+İki tasarım kararı:
+
+- **Kaynak çözümlemesi `opt.resolve_layout`'a devredilir**, kopyalanmaz. "Hangi tasarım
+  kuruluyor" sorusunun tek cevabı olmalı; panel kendi çözümünü yazsaydı aynı düğmeyle
+  *kurulan* dolap ile *optimize edilen* dolap sessizce ayrışabilirdi.
+- **Yıkıcı işlemin emniyeti snippet'in içindedir.** Param Runner'ın operatörü yalnız
+  `execute()` tanımlar (`invoke()` yok) → **onay diyaloğu yoktur**, düğmeye basıldığı an
+  çalışır. Bu yüzden `clear_scene` bir onay kutusu ister ve iş bitince kendini kapatır;
+  `import_layout`'ta `clear` varsayılanı kit'te `True` iken UI'da bilerek `False`.
+
+Kurulum ve döngü: Tercihler → Eklentiler → Param Runner → *Snippet Klasörü Ekle* →
+bu klasör. Sonrası: snippet dosyasını düzenle → panelde **Yeniden Yükle** → dene.
+Bulgular ve kapatılmış maddeler: [`blender_snippets/NOTES.md`](blender_snippets/NOTES.md).

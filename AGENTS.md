@@ -79,6 +79,20 @@ Bu projedeki asıl iş: nişin sağ duvarına parametrik dolap. Tam dökümantas
 - **Arkalığın iki hali var** (`autofit`): izleyen → iç kutuyu kaplar, modül zarfına
   girmez; serbest → modül sınırını tanımlar. İkisini birleştirirsen gövde toggle'ında
   modül kutusu her seferinde 2×kalınlık küçülüp salınıma girer.
+- **Rafın üç uyum kipi var** (`fit`): `between` (komşu dikeylerin iç yüzleri) ·
+  `full` (modülün iç kutusu) · `free` (elle). `between`/`full` raflar arkalıktaki
+  "izleyen" gibi **sınırı tanımlamaz, izler** — `contentBox` onları dışlar, yoksa raf iç
+  kutuya yayılır, kutu rafa göre büyür, modül şişer. Alan yoksa `free` varsayılır.
+  Sebebi: snap yalnız sürükleme *sırasında* çalışır; `fitModule` sonradan parçaları
+  kaydırınca artığı kimse yeniden yaslamaz, 1–18 mm'lik sapmalar böyle kalıcılaşmıştı.
+- **Kit'in kurduğu her şey kilitli doğar** (`LOCK_BUILT`): koleksiyonda `hide_select`,
+  objede `hide_select` + transform kilitleri. Geometri türevdir; elle kaydırmak layout
+  JSON'unu değiştirmez, sahne sessizce tasarımdan ayrışır ve sonraki `import_layout()`
+  onu uyarı vermeden siler. Kilit `_coll()` ve `_box()` fabrikalarında — kit'te obje
+  üreten başka yer yok, `cut_optimizer` da onları çağırır. `kit.lock()` eski sahneleri
+  de düzeltir, `kit.unlock()` bilerek açar, `kit.lock_status()` durumu verir.
+  Sınır: `hide_select` **viewport seçimini** engeller (Outliner dahil — ölçüldü,
+  `select_set(True)` sessizce etkisiz kalır), Edit Mode'a girmeyi veya silmeyi engellemez.
 - **Derinlik konvansiyonu tek yerde:** `kit._params(L)` → `back_plane`. Parçalar
   `back_plane − derinlik .. back_plane`, arkalık `back_plane .. D`. Başka yerde elle
   `D − x` yazma; arkalıklı layout'ta işaret hatası duvarın içine taşırır.
@@ -96,6 +110,17 @@ Bu projedeki asıl iş: nişin sağ duvarına parametrik dolap. Tam dökümantas
 - **Canlı tasarım kazınmaz, saklanır.** `kit.live_layout()` ekrandaki layout'un son halini
   verir (`live_layout.json`'a da yazılır). Tarayıcının textarea'sından JSON okumak çözüm
   değil — kaynak tek olmalı, ayrıca hangi sekmenin güncel olduğunu bilemezsin.
+- **`live_layout.json` düz layout değil, sarmalayıcıdır** (`{type, at, layout}`).
+  `live_layout()` açar, `load_layout()` **açmaz** → dosyayı doğrudan `import_layout(path=…)`
+  'a verirsen `modules[]` görünmez, v1–v3 yoluna düşülür ve **hata vermeden** neredeyse boş
+  bir dolap kurulur. Sessiz yanlış sonuç. Kaynak seçimi için `opt.resolve_layout()` kullan —
+  "hangi tasarım" sorusunun tek kapısı odur; kendi çözümünü yazma.
+- **Panel arayüzü ayrı repodaki jenerik bir eklentidir.** `blender_snippets/` bu projeye
+  ait snippet paketidir; Param Runner (`F:\PROGRAMCILIK\blenderParamRunner`) onu yalnız
+  `_pack.py`'nin bildirdiği `sys_path` üzerinden görür. Eklentinin içine
+  `import blender_cabinet_kit` **girmeyecek**. Ayrıca eklentinin operatörü yalnız
+  `execute()` tanımlar → **onay diyaloğu yoktur**; yıkıcı bir snippet'in emniyeti
+  kendi içinde olmak zorunda (bkz. `clear_scene.py`).
 - **Her `opt.run()` bir koşu klasörü yazar** (`runs/<damga>/`): raw girdi, cfg+stok
   manifesti, design_option, nesting. Sahnedeki geometri uçucudur (sonraki koşu üstüne
   yazar) — kalıcı kayıt arşivdir. Stok anlık görüntüsünü atlama: envanter kesildikçe

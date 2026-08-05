@@ -18,10 +18,15 @@ koordinatları ona görelidir. Blender karşılığı birebir: modül = kendi ko
 **Tasarım hattı**
 
 - `panel_separator_designer.html` — tarayıcı tasarım aracı: modül, ayraç, arkalık, kapak,
-  cetvel/kılavuz, sağ tık menüsü, geri-al
+  cetvel/kılavuz, sağ tık menüsü, geri-al. Raflarda üç durumlu **uyum kipi**
+  (dikeyler arası / tam genişlik / serbest), arkalıkta izleyen-serbest anahtarı
 - `panel_layout.json` — kalıcılaştırılmış tasarım (v4, mm)
+- `live_layout.json` — canlı tasarımın disk kopyası. **Sarmalayıcıdır**
+  (`{type, at, layout}`) — `kit.live_layout()` ile oku, `import_layout(path=…)`'a verme
 - `blender_cabinet_kit.py` — Blender kiti: `import_layout()`, `flatten()`, `demand_list()`,
-  canlı kanal (`serve()`, `live_layout()`, `live_status()`) …
+  canlı kanal (`serve()`, `live_layout()`, `live_status()`), kilit (`lock()`/`unlock()`) …
+- `blender_snippets/` — Blender içi panel arayüzü: kit fonksiyonlarını N-kenar
+  çubuğunda parametrik düğmelere çeviren **Param Runner** snippet paketi
 
 **Kesim optimizasyonu**
 
@@ -48,5 +53,12 @@ koordinatları ona görelidir. Blender karşılığı birebir: modül = kendi ko
 4. Kesim planı için `opt.run()`.
 5. Video için **PNG kare dizisi** render edilir (bu Blender derlemesinde video çıkışı yok),
    kareler harici **ffmpeg** ile `.mp4`'e kodlanır.
+
+Adım 2–4'ün büyük kısmı kod yazmadan da yapılabilir: `blender_snippets/` klasörünü
+**Param Runner** eklentisine tanıtınca kit fonksiyonları 3D görünümde `N` → **Param**
+sekmesinde parametrik düğmeler olarak çıkar (bkz. [SYSTEM.md §10](SYSTEM.md)).
+
+Kit'in kurduğu geometri **kilitli doğar** — türev veridir, elle kaydırmak tasarımı
+değiştirmez, yalnız sahneyi tasarımdan ayrıştırırdı. Bilerek oynamak için `kit.unlock()`.
 
 Detaylar ve dikkat edilecekler için **[AGENTS.md](AGENTS.md)**.
