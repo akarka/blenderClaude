@@ -1,8 +1,12 @@
 """cut_optimizer — eldeki stoktan üretilebilir dolap seçeneği (`design_option`).
 
 Bir tasarımı (`panel_layout.json` ya da başka bir layout) alır, elde fiilen bulunan
-parçalarla (`Raw_Flat_Manual` koleksiyonu) **en az fire ve en az kesim** ile nasıl
-üretilebileceğini hesaplar, sonucu `design_option` koleksiyonunda kurar.
+parçalarla **en az fire ve en az kesim** ile nasıl üretilebileceğini hesaplar,
+sonucu `design_option` koleksiyonunda kurar.
+
+Stok listesi `raw_parts_inventory.json`'dan gelir — koda ya da sahneye gömülü
+değildir. Bu sayede `optimize()` Blender olmadan koşturulabilir (yalnız sahneye
+kurma/renk kodlama bpy ister). Sahneden tazelemek: `save_stock(read_stock())`.
 
 Kullanım (Blender, oturum başına bir kez yükle):
     import sys, importlib
@@ -49,8 +53,42 @@ CFG = {
 
 # ================= veri okuma =================
 
+STOCK_JSON = "raw_parts_inventory.json"
+
+
+def load_stock(path=None):
+    """Stok listesini DOSYADAN oku → [{name,w,h,t}] (mm, w>=h).
+
+    Stok verisinin tek kaynağı bu dosya; sahneye gömülü değil. Böylece
+      * optimizasyon Blender olmadan da koşturulabilir/test edilebilir,
+      * envanter elle düzenlenebilir (parça eklemek için sahne kurmak gerekmez),
+      * hangi levhaların elde olduğu sürüm kontrolünde izlenebilir.
+    Sahneden tazelemek için: `save_stock(read_stock())`."""
+    path = path or os.path.join(kit.PROJECT_DIR, STOCK_JSON)
+    with open(path, "r", encoding="utf-8") as f:
+        d = json.load(f)
+    out = []
+    for g in d.get("groups", []):
+        t = float(g["thickness_mm"])
+        for p in g.get("parts", []):
+            w, h = float(p["w_mm"]), float(p["h_mm"])
+            out.append({"name": p["name"], "t": t, "w": max(w, h), "h": min(w, h)})
+    out.sort(key=lambda s: -(s["w"] * s["h"]))
+    return out
+
+
+def load_fixtures(path=None):
+    """Ön-atanmış parçalar: "stoktaki şu levha ZATEN o kapak/çekmece" — kesim
+    gerektirmez, yalnız eşleştirilir. Optimizasyonun tersi bir bilgi olduğu için
+    koda değil envanter dosyasına (`fixtures`) ait."""
+    path = path or os.path.join(kit.PROJECT_DIR, STOCK_JSON)
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f).get("fixtures", [])
+
+
 def read_stock(coll=STOCK_COLL):
-    """Sahnedeki stok koleksiyonundan levhaları oku → [{name,w,h,t}] (mm, w>=h)."""
+    """Sahnedeki stok koleksiyonundan levhaları oku → [{name,w,h,t}] (mm, w>=h).
+    Envanteri sahneden tazelemek için; normal akışta `load_stock()` kullanılır."""
     c = bpy.data.collections.get(coll)
     if c is None:
         raise Exception("%s koleksiyonu yok — önce ham parçaları flatten et." % coll)
@@ -63,6 +101,34 @@ def read_stock(coll=STOCK_COLL):
                     "h": round(d[1], 1), "w": round(d[2], 1)})
     out.sort(key=lambda s: -(s["w"] * s["h"]))
     return out
+
+
+def save_stock(stock=None, path=None, keep_fixtures=True):
+    """Stok listesini envanter dosyasına yaz (kalınlığa göre gruplu).
+    `stock` verilmezse sahneden okunur — sahne ile dosyayı eşitlemenin yolu budur."""
+    path = path or os.path.join(kit.PROJECT_DIR, STOCK_JSON)
+    stock = stock if stock is not None else read_stock()
+    fixtures = load_fixtures(path) if (keep_fixtures and os.path.exists(path)) else []
+    by_t = {}
+    for s in stock:
+        by_t.setdefault(round(float(s["t"]), 1), []).append(s)
+    groups = []
+    for t in sorted(by_t, reverse=True):
+        parts = sorted(by_t[t], key=lambda s: -(s["w"] * s["h"]))
+        groups.append({"thickness_mm": t, "count": len(parts),
+                       "parts": [{"name": p["name"], "w_mm": p["w"], "h_mm": p["h"]}
+                                 for p in parts]})
+    area = sum(s["w"] * s["h"] for s in stock) * 1e-6
+    doc = {"type": "raw_parts_inventory", "version": 1, "units": "mm",
+           "source_collection": "260728_raw", "flat_layout_collection": STOCK_COLL,
+           "total_area_m2": round(area, 3), "groups": groups}
+    if fixtures:
+        doc["fixtures"] = fixtures
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2)
+    return {"path": os.path.basename(path), "sheets": len(stock),
+            "groups": len(groups), "total_area_m2": doc["total_area_m2"],
+            "fixtures_kept": len(fixtures)}
 
 
 def read_demand(layout=None):
@@ -96,7 +162,8 @@ def optimize(layout=None, stock=None, cfg=None):
     C = dict(CFG); C.update(cfg or {})
     kerf = C["kerf_mm"]
     L, demand = read_demand(layout)
-    sheets = [dict(s) for s in (stock if stock is not None else read_stock())]
+    # Stok DOSYADAN gelir (sahneye bağlı değil) — sahneyle eşitlemek için save_stock().
+    sheets = [dict(s) for s in (stock if stock is not None else load_stock())]
 
     np_ = nesting.NestingPlan(kerf=kerf, min_keep=C["min_keep_mm"])
     by_name = {s["name"]: s for s in sheets}

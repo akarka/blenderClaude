@@ -10,50 +10,208 @@
       "thickness_mm": 20,
       "count": 16,
       "parts": [
-        {"name": "group_8",  "w_mm": 2025, "h_mm": 935},
-        {"name": "group_12", "w_mm": 2025, "h_mm": 935},
-        {"name": "group_10", "w_mm": 2025, "h_mm": 395},
-        {"name": "group_33", "w_mm": 1190, "h_mm": 670},
-        {"name": "group_5",  "w_mm": 975,  "h_mm": 700},
-        {"name": "group_9",  "w_mm": 975,  "h_mm": 700},
-        {"name": "group_7",  "w_mm": 2025, "h_mm": 190},
-        {"name": "group_13", "w_mm": 2025, "h_mm": 190},
-        {"name": "group_35", "w_mm": 830,  "h_mm": 440},
-        {"name": "group_37", "w_mm": 650,  "h_mm": 269},
-        {"name": "group_34", "w_mm": 610,  "h_mm": 269},
-        {"name": "group_36", "w_mm": 610,  "h_mm": 269},
-        {"name": "group_38", "w_mm": 502,  "h_mm": 263},
-        {"name": "group_39", "w_mm": 263,  "h_mm": 149},
-        {"name": "group_40", "w_mm": 269,  "h_mm": 50},
-        {"name": "group_41", "w_mm": 269,  "h_mm": 50}
+        {
+          "name": "group_8",
+          "w_mm": 2025,
+          "h_mm": 935
+        },
+        {
+          "name": "group_12",
+          "w_mm": 2025,
+          "h_mm": 935
+        },
+        {
+          "name": "group_10",
+          "w_mm": 2025,
+          "h_mm": 395
+        },
+        {
+          "name": "group_33",
+          "w_mm": 1190,
+          "h_mm": 670
+        },
+        {
+          "name": "group_5",
+          "w_mm": 975,
+          "h_mm": 700
+        },
+        {
+          "name": "group_9",
+          "w_mm": 975,
+          "h_mm": 700
+        },
+        {
+          "name": "group_7",
+          "w_mm": 2025,
+          "h_mm": 190
+        },
+        {
+          "name": "group_13",
+          "w_mm": 2025,
+          "h_mm": 190
+        },
+        {
+          "name": "group_35",
+          "w_mm": 830,
+          "h_mm": 440
+        },
+        {
+          "name": "group_37",
+          "w_mm": 650,
+          "h_mm": 269
+        },
+        {
+          "name": "group_34",
+          "w_mm": 610,
+          "h_mm": 269
+        },
+        {
+          "name": "group_36",
+          "w_mm": 610,
+          "h_mm": 269
+        },
+        {
+          "name": "group_38",
+          "w_mm": 502,
+          "h_mm": 263
+        },
+        {
+          "name": "group_39",
+          "w_mm": 263,
+          "h_mm": 149
+        },
+        {
+          "name": "group_40",
+          "w_mm": 269,
+          "h_mm": 50
+        },
+        {
+          "name": "group_41",
+          "w_mm": 269,
+          "h_mm": 50
+        }
       ]
     },
     {
       "thickness_mm": 18,
       "count": 4,
       "parts": [
-        {"name": "group_30", "w_mm": 730, "h_mm": 650},
-        {"name": "group_31", "w_mm": 730, "h_mm": 650},
-        {"name": "group_32", "w_mm": 730, "h_mm": 650},
-        {"name": "group_29", "w_mm": 610, "h_mm": 595}
+        {
+          "name": "group_30",
+          "w_mm": 730,
+          "h_mm": 650
+        },
+        {
+          "name": "group_31",
+          "w_mm": 730,
+          "h_mm": 650
+        },
+        {
+          "name": "group_32",
+          "w_mm": 730,
+          "h_mm": 650
+        },
+        {
+          "name": "group_29",
+          "w_mm": 610,
+          "h_mm": 595
+        }
       ]
     },
     {
       "thickness_mm": 15,
       "count": 11,
       "parts": [
-        {"name": "group_51", "w_mm": 1160,  "h_mm": 900},
-        {"name": "group_43", "w_mm": 1190,  "h_mm": 300},
-        {"name": "group_53", "w_mm": 1160,  "h_mm": 270},
-        {"name": "group_45", "w_mm": 900,   "h_mm": 300},
-        {"name": "group_46", "w_mm": 900,   "h_mm": 300},
-        {"name": "group_44", "w_mm": 376.5, "h_mm": 369},
-        {"name": "group_47", "w_mm": 376.5, "h_mm": 369},
-        {"name": "group_49", "w_mm": 375,   "h_mm": 270},
-        {"name": "group_50", "w_mm": 375,   "h_mm": 270},
-        {"name": "group_48", "w_mm": 510,   "h_mm": 150},
-        {"name": "group_52", "w_mm": 510,   "h_mm": 150}
+        {
+          "name": "group_51",
+          "w_mm": 1160,
+          "h_mm": 900
+        },
+        {
+          "name": "group_43",
+          "w_mm": 1190,
+          "h_mm": 300
+        },
+        {
+          "name": "group_53",
+          "w_mm": 1160,
+          "h_mm": 270
+        },
+        {
+          "name": "group_45",
+          "w_mm": 900,
+          "h_mm": 300
+        },
+        {
+          "name": "group_46",
+          "w_mm": 900,
+          "h_mm": 300
+        },
+        {
+          "name": "group_44",
+          "w_mm": 376.5,
+          "h_mm": 369
+        },
+        {
+          "name": "group_47",
+          "w_mm": 376.5,
+          "h_mm": 369
+        },
+        {
+          "name": "group_49",
+          "w_mm": 375,
+          "h_mm": 270
+        },
+        {
+          "name": "group_50",
+          "w_mm": 375,
+          "h_mm": 270
+        },
+        {
+          "name": "group_48",
+          "w_mm": 510,
+          "h_mm": 150
+        },
+        {
+          "name": "group_52",
+          "w_mm": 510,
+          "h_mm": 150
+        }
       ]
+    }
+  ],
+  "fixtures": [
+    {
+      "name": "Door_1",
+      "source": "group_44",
+      "w_mm": 376.5,
+      "h_mm": 369.0,
+      "t_mm": 15.0,
+      "kind": "door"
+    },
+    {
+      "name": "Door_2",
+      "source": "group_47",
+      "w_mm": 376.5,
+      "h_mm": 369.0,
+      "t_mm": 15.0,
+      "kind": "door"
+    },
+    {
+      "name": "Drawer_3",
+      "source": "group_39",
+      "w_mm": 263.0,
+      "h_mm": 149.0,
+      "t_mm": 20.0,
+      "kind": "drawer"
+    },
+    {
+      "name": "Door_4",
+      "source": "group_38",
+      "w_mm": 502.0,
+      "h_mm": 263.0,
+      "t_mm": 20.0,
+      "kind": "door"
     }
   ]
 }
