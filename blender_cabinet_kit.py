@@ -18,7 +18,7 @@ Not: her yıkıcı/üretici metod sonunda bir undo adımı (`undo_push`) itilir 
 ile yaratılan objelerin MCP çağrıları arasında kalıcı olması için gereklidir (bu tuzak
 AGENTS.md'ye de eklenmeli).
 """
-import bpy, json, os
+import bpy, json, os, threading, http.server
 
 # ---- sabitler ----
 PROJECT_DIR = os.path.dirname(__file__) if "__file__" in globals() \
@@ -266,11 +266,12 @@ def find_compartment(w, h, L=None, tol_w=40.0, tol_h=40.0):
         return None
     return min(cands, key=lambda c: (c["w"] - w) ** 2 + (c["h"] - h) ** 2)
 
-def import_layout(path=None, clear=True, context=True, plan=True):
+def import_layout(path=None, clear=True, context=True, plan=True, data=None):
     """JSON'dan dik dolabı kurar. verticals {x,z0,z1}, horizontals {z,x0,x1},
     params.outer_frame ve trim edilmiş uç ölçülerini kullanır.
-    context=True hedef hacmi (Target_Space), plan=True uç duvar+kapı boşluklarını kurar."""
-    L = load_layout(path)
+    context=True hedef hacmi (Target_Space), plan=True uç duvar+kapı boşluklarını kurar.
+    data verilirse dosya yerine doğrudan o dict kullanılır (canlı güncelleme için)."""
+    L = data if data is not None else load_layout(path)
     if clear:
         clear_scene()
     if context:
@@ -469,3 +470,97 @@ def summary():
             "context_present": bpy.data.collections.get(CONTEXT_COLL) is not None,
             "target_space": TARGET_SPACE,
             "total_objects": len(bpy.data.objects)}
+
+
+# ================= CANLI GÜNCELLEME (yerel HTTP server) =================
+# Tarayıcıdaki tasarım aracı, her değişiklikte layout JSON'unu POST /layout ile gönderir.
+# bpy thread-safe olmadığından: server thread yalnız kuyruğa yazar; bir bpy.app.timers
+# geri çağrısı (ANA thread) kuyruğu boşaltıp import_layout(data=...) ile uygular.
+# GET / → tasarım aracını (panel_separator_designer.html) da servis eder → aynı origin, CORS yok.
+_SRV = {"httpd": None, "thread": None, "timer": False, "port": None}
+_INBOX = []
+_LOCK = threading.Lock()
+
+class _DesignerHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):        # sessiz
+        pass
+    def _cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+    def _send(self, code, body, ctype):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code); self._cors()
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+    def do_OPTIONS(self):
+        self.send_response(204); self._cors(); self.end_headers()
+    def do_GET(self):
+        if self.path.split("?")[0] in ("/", "/index.html", "/designer"):
+            try:
+                with open(os.path.join(PROJECT_DIR, "panel_separator_designer.html"), "rb") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            except Exception as e:
+                self._send(500, str(e), "text/plain")
+        elif self.path.split("?")[0] == "/health":
+            with _LOCK:
+                n = len(_INBOX)
+            self._send(200, json.dumps({"ok": True, "queued": n}), "application/json")
+        else:
+            self._send(404, "not found", "text/plain")
+    def do_POST(self):
+        if self.path.split("?")[0] != "/layout":
+            self._send(404, "not found", "text/plain"); return
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            payload = json.loads(self.rfile.read(n).decode("utf-8"))
+            with _LOCK:
+                _INBOX.append(payload)
+            self._send(200, json.dumps({"ok": True}), "application/json")
+        except Exception as e:
+            self._send(400, json.dumps({"ok": False, "error": str(e)}), "application/json")
+
+def _drain_inbox():
+    """ANA thread'de çalışır (timer). Kuyruktaki EN SON layout'u dolaba uygular."""
+    payload = None
+    with _LOCK:
+        if _INBOX:
+            payload = _INBOX[-1]; _INBOX.clear()   # ara halleri atla, son hali kur
+    if payload is not None:
+        try:
+            import_layout(data=payload, clear=False, context=False, plan=False)
+        except Exception as e:
+            print("[cabinet_kit] canlı uygulama hatası:", e)
+    return 0.12   # sn — timer devam etsin
+
+def serve(port=9877):
+    """Canlı güncelleme server'ını başlatır. Tarayıcıda http://localhost:<port>/ aç.
+    MCP'nin 9876'sından ayrı bir kanaldır."""
+    stop_serve()
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), _DesignerHandler)
+    t = threading.Thread(target=httpd.serve_forever, daemon=True); t.start()
+    _SRV.update(httpd=httpd, thread=t, port=port)
+    if not _SRV["timer"]:
+        bpy.app.timers.register(_drain_inbox, persistent=True)
+        _SRV["timer"] = True
+    url = "http://localhost:%d/" % port
+    print("[cabinet_kit] tasarım aracı servis ediliyor:", url)
+    return {"url": url, "port": port}
+
+def stop_serve():
+    """Server'ı ve timer'ı durdurur."""
+    if _SRV.get("httpd"):
+        try:
+            _SRV["httpd"].shutdown(); _SRV["httpd"].server_close()
+        except Exception:
+            pass
+    if _SRV.get("timer"):
+        try:
+            bpy.app.timers.unregister(_drain_inbox)
+        except Exception:
+            pass
+        _SRV["timer"] = False
+    _SRV.update(httpd=None, thread=None)
+    return {"stopped": True}
