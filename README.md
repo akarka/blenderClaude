@@ -19,16 +19,19 @@ koordinatları ona görelidir. Blender karşılığı birebir: modül = kendi ko
 
 - `panel_separator_designer.html` — tarayıcı tasarım aracı: modül, ayraç, arkalık, kapak,
   cetvel/kılavuz, sağ tık menüsü, geri-al
-- `panel_layout.json` — tasarımın tek doğru kaynağı (v4, mm)
-- `blender_cabinet_kit.py` — Blender kiti: `import_layout()`, `flatten()`, `demand_list()` …
+- `panel_layout.json` — kalıcılaştırılmış tasarım (v4, mm)
+- `blender_cabinet_kit.py` — Blender kiti: `import_layout()`, `flatten()`, `demand_list()`,
+  canlı kanal (`serve()`, `live_layout()`, `live_status()`) …
 
 **Kesim optimizasyonu**
 
-- `cut_optimizer.py` — hangi parça hangi levhadan; `design_option` koleksiyonu, renk kodu, rapor
+- `cut_optimizer.py` — hangi parça hangi levhadan; koşu arşivi, `design_option`, renk kodu, rapor
 - `nesting.py` — levha içi 2B yerleşim muhasebesi (**bpy'siz**, Blender olmadan test edilebilir)
 - `raw_parts_inventory.json` — **stok listesinin tek kaynağı** (+ `fixtures` ön-atamaları)
+- `runs/<damga>/` — **her `opt.run()` koşusunun kalıcı kaydı**: raw girdi, cfg+stok
+  manifesti, design_option, nesting (sahnedeki geometri uçucudur, kayıt burasıdır)
 - `PARTS_INVENTORY.md` — envanterin okunur dökümü
-- `DESIGN_OPTION.md` — `opt.run()` çıktısı: parça-levha eşleşmesi, kesim/fire raporu
+- `DESIGN_OPTION.md` — en son koşunun raporu: parça-levha eşleşmesi, kesim/fire
 
 **Döküman**
 

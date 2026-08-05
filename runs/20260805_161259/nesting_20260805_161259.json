@@ -1,0 +1,1155 @@
+{
+  "type": "nesting_plan",
+  "version": 1,
+  "units": "mm",
+  "stamp": "20260805_161259",
+  "kerf": 4.0,
+  "min_keep": 150.0,
+  "sheets": [
+    {
+      "name": "group_8",
+      "w": 2025.0,
+      "h": 935.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 1,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 2025.0,
+          "width": 626.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Back_1",
+              "u0": 0.0,
+              "length": 2016.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_12",
+      "w": 2025.0,
+      "h": 935.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 3,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 2025.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Vsep_1",
+              "u0": 0.0,
+              "length": 1998.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 2025.0,
+          "width": 290.0,
+          "v0": 294.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Vsep_2",
+              "u0": 0.0,
+              "length": 1998.0
+            }
+          ]
+        },
+        {
+          "idx": 2,
+          "length": 2025.0,
+          "width": 290.0,
+          "v0": 588.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Case_L",
+              "u0": 0.0,
+              "length": 1800.0
+            },
+            {
+              "part": "ayna_Shelf_4",
+              "u0": 1804.0,
+              "length": 203.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_10",
+      "w": 2025.0,
+      "h": 395.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 1,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 2025.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Case_R",
+              "u0": 0.0,
+              "length": 1800.0
+            },
+            {
+              "part": "ayna_Shelf_6",
+              "u0": 1804.0,
+              "length": 203.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_7",
+      "w": 2025.0,
+      "h": 190.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 13,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 2025.0,
+          "width": 10.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Vsep_1",
+              "u0": 0.0,
+              "length": 1504.0
+            },
+            {
+              "part": "ayna_Shelf_2",
+              "u0": 1508.0,
+              "length": 400.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 2025.0,
+          "width": 10.0,
+          "v0": 14.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Vsep_2",
+              "u0": 0.0,
+              "length": 1504.0
+            },
+            {
+              "part": "ayna_Shelf_7",
+              "u0": 1508.0,
+              "length": 400.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_45",
+      "w": 900.0,
+      "h": 300.0,
+      "t": 15.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 1,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 900.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Shelf_1",
+              "u0": 0.0,
+              "length": 857.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_35",
+      "w": 830.0,
+      "h": 440.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 1,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 830.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Case_B",
+              "u0": 0.0,
+              "length": 821.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_46",
+      "w": 900.0,
+      "h": 300.0,
+      "t": 15.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 1,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 900.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Case_T",
+              "u0": 0.0,
+              "length": 821.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_33",
+      "w": 1190.0,
+      "h": 670.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "h",
+      "cap": 4,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 670.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4_Case_L",
+              "u0": 0.0,
+              "length": 618.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 670.0,
+          "width": 290.0,
+          "v0": 294.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4_Case_R",
+              "u0": 0.0,
+              "length": 618.0
+            }
+          ]
+        },
+        {
+          "idx": 2,
+          "length": 670.0,
+          "width": 290.0,
+          "v0": 588.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4-kopya_Case_L",
+              "u0": 0.0,
+              "length": 618.0
+            }
+          ]
+        },
+        {
+          "idx": 3,
+          "length": 670.0,
+          "width": 290.0,
+          "v0": 882.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4-kopya_Case_R",
+              "u0": 0.0,
+              "length": 618.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_5",
+      "w": 975.0,
+      "h": 700.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "h",
+      "cap": 2,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 700.0,
+          "width": 474.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4_Back_1",
+              "u0": 0.0,
+              "length": 618.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 700.0,
+          "width": 474.0,
+          "v0": 478.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4-kopya_Back_1",
+              "u0": 0.0,
+              "length": 618.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_29",
+      "w": 610.0,
+      "h": 595.0,
+      "t": 18.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 2,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 610.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SOL_Shelf_6",
+              "u0": 0.0,
+              "length": 598.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 610.0,
+          "width": 290.0,
+          "v0": 294.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Shelf_1",
+              "u0": 0.0,
+              "length": 590.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_9",
+      "w": 975.0,
+      "h": 700.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "h",
+      "cap": 2,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 700.0,
+          "width": 453.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4_Door_1",
+              "u0": 0.0,
+              "length": 597.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 700.0,
+          "width": 453.0,
+          "v0": 457.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "M4-kopya_Door_1",
+              "u0": 0.0,
+              "length": 597.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_30",
+      "w": 730.0,
+      "h": 650.0,
+      "t": 18.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 2,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 730.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Shelf_2",
+              "u0": 0.0,
+              "length": 590.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 730.0,
+          "width": 290.0,
+          "v0": 294.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Shelf_3",
+              "u0": 0.0,
+              "length": 590.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_31",
+      "w": 730.0,
+      "h": 650.0,
+      "t": 18.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 2,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 730.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Shelf_4",
+              "u0": 0.0,
+              "length": 590.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 730.0,
+          "width": 290.0,
+          "v0": 294.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Shelf_5",
+              "u0": 0.0,
+              "length": 590.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_32",
+      "w": 730.0,
+      "h": 650.0,
+      "t": 18.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 2,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 730.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SAG_Shelf_6",
+              "u0": 0.0,
+              "length": 590.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 730.0,
+          "width": 290.0,
+          "v0": 294.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SOL_Shelf_1",
+              "u0": 0.0,
+              "length": 589.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_51",
+      "w": 1160.0,
+      "h": 900.0,
+      "t": 15.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 3,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 1160.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SOL_Shelf_2",
+              "u0": 0.0,
+              "length": 589.0
+            },
+            {
+              "part": "M4_Case_B",
+              "u0": 593.0,
+              "length": 438.0
+            }
+          ]
+        },
+        {
+          "idx": 1,
+          "length": 1160.0,
+          "width": 290.0,
+          "v0": 294.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SOL_Shelf_3",
+              "u0": 0.0,
+              "length": 589.0
+            },
+            {
+              "part": "M4_Case_T",
+              "u0": 593.0,
+              "length": 438.0
+            }
+          ]
+        },
+        {
+          "idx": 2,
+          "length": 1160.0,
+          "width": 290.0,
+          "v0": 588.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SOL_Shelf_4",
+              "u0": 0.0,
+              "length": 589.0
+            },
+            {
+              "part": "M4-kopya_Case_B",
+              "u0": 593.0,
+              "length": 438.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_43",
+      "w": 1190.0,
+      "h": 300.0,
+      "t": 15.0,
+      "kerf": 4.0,
+      "axis": "w",
+      "cap": 1,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 1190.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "SOL_Shelf_5",
+              "u0": 0.0,
+              "length": 589.0
+            },
+            {
+              "part": "M4-kopya_Case_T",
+              "u0": 593.0,
+              "length": 438.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_38",
+      "w": 502.0,
+      "h": 263.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "h",
+      "cap": 1,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 263.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Shelf_3",
+              "u0": 0.0,
+              "length": 254.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "group_37",
+      "w": 650.0,
+      "h": 269.0,
+      "t": 20.0,
+      "kerf": 4.0,
+      "axis": "h",
+      "cap": 2,
+      "strips": [
+        {
+          "idx": 0,
+          "length": 269.0,
+          "width": 290.0,
+          "v0": 0.0,
+          "full": false,
+          "pieces": [
+            {
+              "part": "ayna_Shelf_5",
+              "u0": 0.0,
+              "length": 254.0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "rects": [
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 2016.0,
+      "h": 626.0,
+      "part": "SAG_Back_1",
+      "sheet": "group_8",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 1998.0,
+      "h": 290.0,
+      "part": "SAG_Vsep_1",
+      "sheet": "group_12",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 294.0,
+      "w": 1998.0,
+      "h": 290.0,
+      "part": "SAG_Vsep_2",
+      "sheet": "group_12",
+      "strip": 1,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 588.0,
+      "w": 1800.0,
+      "h": 290.0,
+      "part": "ayna_Case_L",
+      "sheet": "group_12",
+      "strip": 2,
+      "t": 20.0
+    },
+    {
+      "x": 1804.0,
+      "y": 588.0,
+      "w": 203.0,
+      "h": 290.0,
+      "part": "ayna_Shelf_4",
+      "sheet": "group_12",
+      "strip": 2,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 1800.0,
+      "h": 290.0,
+      "part": "ayna_Case_R",
+      "sheet": "group_10",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 1804.0,
+      "y": 0.0,
+      "w": 203.0,
+      "h": 290.0,
+      "part": "ayna_Shelf_6",
+      "sheet": "group_10",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 1504.0,
+      "h": 10.0,
+      "part": "ayna_Vsep_1",
+      "sheet": "group_7",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 1508.0,
+      "y": 0.0,
+      "w": 400.0,
+      "h": 10.0,
+      "part": "ayna_Shelf_2",
+      "sheet": "group_7",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 14.0,
+      "w": 1504.0,
+      "h": 10.0,
+      "part": "ayna_Vsep_2",
+      "sheet": "group_7",
+      "strip": 1,
+      "t": 20.0
+    },
+    {
+      "x": 1508.0,
+      "y": 14.0,
+      "w": 400.0,
+      "h": 10.0,
+      "part": "ayna_Shelf_7",
+      "sheet": "group_7",
+      "strip": 1,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 857.0,
+      "h": 290.0,
+      "part": "ayna_Shelf_1",
+      "sheet": "group_45",
+      "strip": 0,
+      "t": 15.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 821.0,
+      "h": 290.0,
+      "part": "ayna_Case_B",
+      "sheet": "group_35",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 821.0,
+      "h": 290.0,
+      "part": "ayna_Case_T",
+      "sheet": "group_46",
+      "strip": 0,
+      "t": 15.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 290.0,
+      "h": 618.0,
+      "part": "M4_Case_L",
+      "sheet": "group_33",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 294.0,
+      "y": 0.0,
+      "w": 290.0,
+      "h": 618.0,
+      "part": "M4_Case_R",
+      "sheet": "group_33",
+      "strip": 1,
+      "t": 20.0
+    },
+    {
+      "x": 588.0,
+      "y": 0.0,
+      "w": 290.0,
+      "h": 618.0,
+      "part": "M4-kopya_Case_L",
+      "sheet": "group_33",
+      "strip": 2,
+      "t": 20.0
+    },
+    {
+      "x": 882.0,
+      "y": 0.0,
+      "w": 290.0,
+      "h": 618.0,
+      "part": "M4-kopya_Case_R",
+      "sheet": "group_33",
+      "strip": 3,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 474.0,
+      "h": 618.0,
+      "part": "M4_Back_1",
+      "sheet": "group_5",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 478.0,
+      "y": 0.0,
+      "w": 474.0,
+      "h": 618.0,
+      "part": "M4-kopya_Back_1",
+      "sheet": "group_5",
+      "strip": 1,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 598.0,
+      "h": 290.0,
+      "part": "SOL_Shelf_6",
+      "sheet": "group_29",
+      "strip": 0,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 294.0,
+      "w": 590.0,
+      "h": 290.0,
+      "part": "SAG_Shelf_1",
+      "sheet": "group_29",
+      "strip": 1,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 453.0,
+      "h": 597.0,
+      "part": "M4_Door_1",
+      "sheet": "group_9",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 457.0,
+      "y": 0.0,
+      "w": 453.0,
+      "h": 597.0,
+      "part": "M4-kopya_Door_1",
+      "sheet": "group_9",
+      "strip": 1,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 590.0,
+      "h": 290.0,
+      "part": "SAG_Shelf_2",
+      "sheet": "group_30",
+      "strip": 0,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 294.0,
+      "w": 590.0,
+      "h": 290.0,
+      "part": "SAG_Shelf_3",
+      "sheet": "group_30",
+      "strip": 1,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 590.0,
+      "h": 290.0,
+      "part": "SAG_Shelf_4",
+      "sheet": "group_31",
+      "strip": 0,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 294.0,
+      "w": 590.0,
+      "h": 290.0,
+      "part": "SAG_Shelf_5",
+      "sheet": "group_31",
+      "strip": 1,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 590.0,
+      "h": 290.0,
+      "part": "SAG_Shelf_6",
+      "sheet": "group_32",
+      "strip": 0,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 294.0,
+      "w": 589.0,
+      "h": 290.0,
+      "part": "SOL_Shelf_1",
+      "sheet": "group_32",
+      "strip": 1,
+      "t": 18.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 589.0,
+      "h": 290.0,
+      "part": "SOL_Shelf_2",
+      "sheet": "group_51",
+      "strip": 0,
+      "t": 15.0
+    },
+    {
+      "x": 593.0,
+      "y": 0.0,
+      "w": 438.0,
+      "h": 290.0,
+      "part": "M4_Case_B",
+      "sheet": "group_51",
+      "strip": 0,
+      "t": 15.0
+    },
+    {
+      "x": 0.0,
+      "y": 294.0,
+      "w": 589.0,
+      "h": 290.0,
+      "part": "SOL_Shelf_3",
+      "sheet": "group_51",
+      "strip": 1,
+      "t": 15.0
+    },
+    {
+      "x": 593.0,
+      "y": 294.0,
+      "w": 438.0,
+      "h": 290.0,
+      "part": "M4_Case_T",
+      "sheet": "group_51",
+      "strip": 1,
+      "t": 15.0
+    },
+    {
+      "x": 0.0,
+      "y": 588.0,
+      "w": 589.0,
+      "h": 290.0,
+      "part": "SOL_Shelf_4",
+      "sheet": "group_51",
+      "strip": 2,
+      "t": 15.0
+    },
+    {
+      "x": 593.0,
+      "y": 588.0,
+      "w": 438.0,
+      "h": 290.0,
+      "part": "M4-kopya_Case_B",
+      "sheet": "group_51",
+      "strip": 2,
+      "t": 15.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 589.0,
+      "h": 290.0,
+      "part": "SOL_Shelf_5",
+      "sheet": "group_43",
+      "strip": 0,
+      "t": 15.0
+    },
+    {
+      "x": 593.0,
+      "y": 0.0,
+      "w": 438.0,
+      "h": 290.0,
+      "part": "M4-kopya_Case_T",
+      "sheet": "group_43",
+      "strip": 0,
+      "t": 15.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 290.0,
+      "h": 254.0,
+      "part": "ayna_Shelf_3",
+      "sheet": "group_38",
+      "strip": 0,
+      "t": 20.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "w": 290.0,
+      "h": 254.0,
+      "part": "ayna_Shelf_5",
+      "sheet": "group_37",
+      "strip": 0,
+      "t": 20.0
+    }
+  ],
+  "offcuts": [
+    {
+      "x": 0.0,
+      "y": 28.0,
+      "w": 2025.0,
+      "h": 162.0,
+      "kind": "uncut",
+      "sheet": "group_7"
+    },
+    {
+      "x": 1035.0,
+      "y": 0.0,
+      "w": 155.0,
+      "h": 290.0,
+      "kind": "strip_end",
+      "sheet": "group_43"
+    },
+    {
+      "x": 294.0,
+      "y": 0.0,
+      "w": 356.0,
+      "h": 269.0,
+      "kind": "uncut",
+      "sheet": "group_37"
+    }
+  ],
+  "cuts": {
+    "rip": 16,
+    "cross": 40,
+    "total": 56
+  },
+  "area_m2": {
+    "parts": 8.898,
+    "waste": 2.158,
+    "reusable_offcut": 0.347
+  },
+  "sheets_used": [
+    "group_10",
+    "group_12",
+    "group_29",
+    "group_30",
+    "group_31",
+    "group_32",
+    "group_33",
+    "group_35",
+    "group_37",
+    "group_38",
+    "group_43",
+    "group_45",
+    "group_46",
+    "group_5",
+    "group_51",
+    "group_7",
+    "group_8",
+    "group_9"
+  ],
+  "errors": []
+}

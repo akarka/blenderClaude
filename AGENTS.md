@@ -82,7 +82,24 @@ Bu projedeki asıl iş: nişin sağ duvarına parametrik dolap. Tam dökümantas
 - **Derinlik konvansiyonu tek yerde:** `kit._params(L)` → `back_plane`. Parçalar
   `back_plane − derinlik .. back_plane`, arkalık `back_plane .. D`. Başka yerde elle
   `D − x` yazma; arkalıklı layout'ta işaret hatası duvarın içine taşırır.
-- **`importlib.reload(kit)` öncesi `kit.stop_serve()`** — yoksa eski timer/thread asılı kalır.
+- **Reload öksüz server bırakır.** `importlib.reload(kit)` thread'i ve timer'ı öldürmez;
+  `allow_reuse_address` açıkken ikinci server aynı porta sessizce bağlanır ve POST'lar
+  ölü modülün kuyruğuna düşer — tarayıcı `{"ok":true}` alır, Blender'a hiçbir şey gelmez.
+  Bu yüzden kanal durumu `bpy.app.driver_namespace` içindeki ortak sözlükte ve
+  `allow_reuse_address=False`. `serve()` zaten `stop_serve()` çağırır; reload'dan sonra
+  doğrudan çağrılabilir; `_sweep_orphans()` gc'de porta oturmuş erişilemeyen server ve
+  `_drain_inbox` timer'larını da kapatır (önceki sürümlerden kalanlar için).
+  Şüphelenince **önce `kit.live_status()`** — `listeners` **1 olmalı**, ayrıca port,
+  timer, kuyruk ve son gelen tasarım oradadır. Kanalı yıkıcı olmadan sınamak için:
+  timer'ı durdur → sonda payload POST et → kuyrukta gör → kuyruğu boşalt → timer'ı geri
+  al (böylece `Live_Preview` geometrisine dokunulmaz).
+- **Canlı tasarım kazınmaz, saklanır.** `kit.live_layout()` ekrandaki layout'un son halini
+  verir (`live_layout.json`'a da yazılır). Tarayıcının textarea'sından JSON okumak çözüm
+  değil — kaynak tek olmalı, ayrıca hangi sekmenin güncel olduğunu bilemezsin.
+- **Her `opt.run()` bir koşu klasörü yazar** (`runs/<damga>/`): raw girdi, cfg+stok
+  manifesti, design_option, nesting. Sahnedeki geometri uçucudur (sonraki koşu üstüne
+  yazar) — kalıcı kayıt arşivdir. Stok anlık görüntüsünü atlama: envanter kesildikçe
+  değişir, onsuz plan sonradan doğrulanamaz.
 
 ## 3D metin animasyonu deseni (bu projede yerleşik workflow)
 

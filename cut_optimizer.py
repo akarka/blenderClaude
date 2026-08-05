@@ -15,9 +15,13 @@ Kullanım (Blender, oturum başına bir kez yükle):
     import blender_cabinet_kit as kit, cut_optimizer as opt
     importlib.reload(kit); importlib.reload(opt)
 
-    opt.run()                            # panel_layout.json → design_option
-    opt.run(layout="alt_tasarim.json")   # farklı tasarım (aynı algoritma)
+    opt.run()                            # ekrandaki canlı tasarım → design_option
+    opt.run(source="panel_layout.json")  # kaydedilmiş tasarım
     opt.run(offset_mm=(3400, 0, 0))      # orijinalin yanına kurup karşılaştır
+
+**Her koşu bir klasöre yazılır** — `runs/<zaman damgası>/` (bkz. `export_run`). Plan
+sahnede değil dosyada yaşar: hangi tasarımın, hangi stokla, hangi toleranslarla
+kesildiği sonradan doğrulanabilsin ve iki koşu karşılaştırılabilsin diye.
 
 Kısıtlar (sert → asla ihlal edilmez):
   * **Derinlik ("en")** — tasarımdaki parça derinliği (30'luk dolapta 300 mm) korunur;
@@ -32,10 +36,11 @@ Serbestlik (tolerans):
   * Kalınlık ikamesi `CFG["thk_tol_mm"]` kadar serbest (18 mm yerine 20 mm stok);
     kullanılan gerçek kalınlık parça bazında raporlanır.
 """
-import bpy, json, os, colorsys
+import bpy, json, os, time, colorsys
 import blender_cabinet_kit as kit
 import nesting
 
+RUNS_DIR    = "runs"                    # koşu arşivi: runs/<damga>/
 OPTION_COLL = "design_option"
 STOCK_COLL  = "Raw_Flat_Manual"
 NEST_COLL   = "Nesting_Overlay"
@@ -131,6 +136,29 @@ def save_stock(stock=None, path=None, keep_fixtures=True):
             "fixtures_kept": len(fixtures)}
 
 
+def resolve_layout(source="auto"):
+    """Optimize edilecek tasarımı çöz → (layout dict, kaynak etiketi).
+
+    Tek giriş kapısı: kesim planının "hangi tasarım" sorusuna tek bir yanıtı olsun diye.
+      * `"live"`  — tasarım aracının en son gönderdiği hal (`kit.live_layout()`).
+      * `"auto"`  — canlı tasarım varsa o, yoksa `panel_layout.json` (varsayılan).
+      * dosya yolu — kaydedilmiş bir layout.
+      * dict      — doğrudan layout (test/otomasyon).
+    Etiket koşu manifestine yazılır: plan hangi kaynaktan çıktı, sonradan okunabilsin."""
+    if isinstance(source, dict):
+        return source, "dict"
+    if source in ("live", "auto", None):
+        L = kit.live_layout()
+        if L is not None:
+            return L, "live@" + (kit.live_stamp() or "?")
+        if source == "live":
+            raise Exception("Canlı tasarım yok — kit.serve() ile aracı aç ve bir değişiklik "
+                            "yap, ya da source=<dosya> ver.")
+        return kit.load_layout(None), os.path.basename(kit.DEFAULT_JSON)
+    path = source if os.path.isabs(source) else os.path.join(kit.PROJECT_DIR, source)
+    return kit.load_layout(path), os.path.basename(path)
+
+
 def read_demand(layout=None):
     """Layout JSON'undan ihtiyaç listesi → (layout, [{id,role,len,depth,thk,max_len,module,ref}]).
 
@@ -143,7 +171,7 @@ def read_demand(layout=None):
     v1–v3: üst seviyedeki düz listeler, kimlik `Vsep_1` (eski davranış korunur).
     Gövde panelleri (`case`), arkalık (`back`) ve kapak (`door`) da talebe girer —
     hepsi levhadan çıkan gerçek parçalar."""
-    L = kit.load_layout(layout)
+    L, _ = resolve_layout(layout if layout is not None else "auto")
     return L, kit.demand_list(L)
 
 
@@ -153,15 +181,17 @@ def _thk_ok(sheet_t, need_t, tol):
     return abs(sheet_t - need_t) <= tol
 
 
-def optimize(layout=None, stock=None, cfg=None):
+def optimize(source="auto", stock=None, cfg=None):
     """Tasarım + stok → üretim planı. Sahneyi değiştirmez (saf hesap).
 
+    `source` → `resolve_layout` ("auto" | "live" | dosya | dict).
     Sezgisel (hangi parça hangi levhaya) burada; 2B yerleşim ve kesim/fire
     muhasebesi `nesting.NestingPlan`'da — aynı koordinatlar hem Blender
     overlay'ine hem rapora gitsin diye."""
     C = dict(CFG); C.update(cfg or {})
     kerf = C["kerf_mm"]
-    L, demand = read_demand(layout)
+    L, src_label = resolve_layout(source)
+    demand = kit.demand_list(L)
     # Stok DOSYADAN gelir (sahneye bağlı değil) — sahneyle eşitlemek için save_stock().
     sheets = [dict(s) for s in (stock if stock is not None else load_stock())]
 
@@ -260,6 +290,9 @@ def optimize(layout=None, stock=None, cfg=None):
 
     agg = np_.stats()
     plan = {
+        "stamp": time.strftime("%Y%m%d_%H%M%S"),
+        "source": src_label,
+        "stock": sheets,                 # koşuyu yeniden açıklayabilmek için anlık görüntü
         "layout": L,
         "demand": demand,
         "assign": assign,
@@ -305,6 +338,120 @@ def _apply(L, demand):
     return out
 
 
+# ================= koşu arşivi (runs/<damga>/) =================
+# Bir optimize koşusunun TAMAMI dosyaya yazılır. Sahnedeki geometri uçucudur (yeni koşu
+# üstüne yazar); asıl kayıt burasıdır. Dört dosya, iki girdi + iki çıktı:
+#
+#   raw_html_output_<damga>.json  GİRDİ  — tasarım aracının ürettiği layout, olduğu gibi
+#   run_<damga>.json              GİRDİ  — cfg (kerf/tolerans) + STOK anlık görüntüsü + özet
+#   design_option_<damga>.json    ÇIKTI  — optimize edilmiş layout + parça↔levha eşleşmesi
+#   nesting_<damga>.json          ÇIKTI  — levha içi yerleşim: şerit, dikdörtgen, artık, kesim
+#
+# `run_...` şart: envanter parça kesildikçe değişir; tasarım+plan ikilisi tek başına
+# "bu plan neden böyle çıktı" sorusunu yanıtlayamaz. cfg de sonucu değiştirir.
+# `demand` ayrı dosya değil — raw'dan `kit.demand_list()` ile birebir yeniden üretilir;
+# yine de design_option içine yazılır ki tasarım↔kesim köprüsü tek dosyada okunabilsin.
+
+def run_dir(stamp, root=None):
+    return os.path.join(root or os.path.join(kit.PROJECT_DIR, RUNS_DIR), stamp)
+
+
+def _write_json(path, doc):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2)
+    return os.path.basename(path)
+
+
+def export_run(plan, out_dir=None, stamp=None):
+    """Planı `runs/<damga>/` altına dört JSON olarak yaz → {"dir", "stamp", "files"}.
+    `runs/latest.json` en son koşuyu işaret eder (koşu klasörü listelemeden bulunur)."""
+    stamp = stamp or plan.get("stamp") or time.strftime("%Y%m%d_%H%M%S")
+    d = out_dir or run_dir(stamp)
+    os.makedirs(d, exist_ok=True)
+    np_ = plan["nesting"]
+    files = {}
+
+    files["raw"] = _write_json(os.path.join(d, "raw_html_output_%s.json" % stamp),
+                               plan["layout"])
+
+    demand = [{k: v for k, v in it.items() if k != "ref"} for it in plan["demand"]]
+    files["design_option"] = _write_json(
+        os.path.join(d, "design_option_%s.json" % stamp),
+        {"type": "design_option", "version": 1, "units": "mm", "stamp": stamp,
+         "source": plan["source"], "layout": plan["opt_layout"], "demand": demand,
+         "assign": plan["assign"], "missing": plan["missing"],
+         "full_length_parts": plan["full_length_parts"]})
+
+    nd = np_.to_dict()
+    files["nesting"] = _write_json(
+        os.path.join(d, "nesting_%s.json" % stamp),
+        {"type": "nesting_plan", "version": 1, "units": "mm", "stamp": stamp,
+         "kerf": nd["kerf"], "min_keep": nd["min_keep"], "sheets": nd["sheets"],
+         "rects": np_.rects(), "offcuts": np_.offcut_rects(),
+         "cuts": plan["cuts"], "area_m2": plan["area_m2"],
+         "sheets_used": plan["sheets_used"], "errors": plan["nesting_errors"]})
+
+    manifest = {
+        "type": "cut_run", "version": 1, "stamp": stamp,
+        "created": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "source": plan["source"], "layout_version": plan["layout"].get("version"),
+        "cfg": plan["cfg"],
+        "stock": {"file": STOCK_JSON, "sheets": len(plan["stock"]),
+                  "total_area_m2": round(sum(s["w"] * s["h"] for s in plan["stock"]) * 1e-6, 3),
+                  "snapshot": plan["stock"]},
+        "summary": {"parts": len(plan["assign"]),
+                    "full_length": len(plan["full_length_parts"]),
+                    "cuts": plan["cuts"], "area_m2": plan["area_m2"],
+                    "sheets_used": plan["sheets_used"],
+                    "missing": len(plan["missing"]),
+                    "nesting_errors": len(plan["nesting_errors"])},
+        "files": files,
+    }
+    files["run"] = "run_%s.json" % stamp        # manifest kendini de listelesin
+    _write_json(os.path.join(d, files["run"]), manifest)
+    _write_json(os.path.join(os.path.dirname(d), "latest.json"),
+                dict(manifest, dir=os.path.basename(d)))
+    return {"dir": d, "stamp": stamp, "files": files}
+
+
+def list_runs(root=None):
+    """Arşivdeki koşular, yeniden eskiye → [{stamp, dir, created, source, summary}]."""
+    base = root or os.path.join(kit.PROJECT_DIR, RUNS_DIR)
+    if not os.path.isdir(base):
+        return []
+    out = []
+    for name in sorted(os.listdir(base), reverse=True):
+        p = os.path.join(base, name, "run_%s.json" % name)
+        if not os.path.exists(p):
+            continue
+        with open(p, "r", encoding="utf-8") as f:
+            m = json.load(f)
+        out.append({"stamp": m["stamp"], "dir": os.path.join(base, name),
+                    "created": m.get("created"), "source": m.get("source"),
+                    "summary": m.get("summary")})
+    return out
+
+
+def load_run(stamp=None, root=None):
+    """Arşivden bir koşuyu geri oku → {manifest, raw, design_option, nesting}.
+    `stamp` verilmezse en son koşu. Sahneyi tekrar kurmak için:
+    `kit.import_layout(data=r["design_option"]["layout"], ...)`."""
+    base = root or os.path.join(kit.PROJECT_DIR, RUNS_DIR)
+    if stamp is None:
+        runs = list_runs(base)
+        if not runs:
+            raise Exception("Arşivde koşu yok (%s) — önce opt.run() çalıştır." % base)
+        stamp = runs[0]["stamp"]
+    d = run_dir(stamp, base)
+
+    def rd(name):
+        with open(os.path.join(d, "%s_%s.json" % (name, stamp)), "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    return {"dir": d, "stamp": stamp, "manifest": rd("run"), "raw": rd("raw_html_output"),
+            "design_option": rd("design_option"), "nesting": rd("nesting")}
+
+
 # ================= sahneye kurma =================
 
 def _palette(names):
@@ -343,9 +490,11 @@ def build_option(plan, offset_mm=(0.0, 0.0, 0.0), clear=True, color=True,
         mat = kit._flat_mat("SRC_" + s, pal[s]) if color else plain
         return (mat, "__" + s)
 
-    coll = kit._coll(coll_name, fresh=clear)
+    # Koleksiyonu import_layout'un KENDİSİ tazeler (dest_coll → fresh=True). Referansı
+    # önceden almak ölü StructRNA bırakır; sonradan al.
     kit.import_layout(data=plan["opt_layout"], clear=False, context=False, plan=False,
                       dest_coll=coll_name, prefix=prefix, deco=deco)
+    coll = bpy.data.collections[coll_name]
     ox, oy, oz = offset_mm
     if ox or oy or oz:                           # orijinalin yanına kurup karşılaştırma
         for o in coll.all_objects:
@@ -536,9 +685,18 @@ def uncolor_stock(coll=STOCK_COLL):
 
 
 def color_stock(plan, coll=STOCK_COLL, dim_unused=True):
-    """Ham stoku (`Raw_Flat_Manual`) design_option ile AYNI renk koduna boyar:
-    kullanılan levha → kendi rengi, kullanılmayan → sönük gri.
-    Böylece hangi parçanın hangi levhadan çıktığı iki koleksiyonda da renkten okunur."""
+    """**DEPRECATED** — ham stoku boyama. Artık `run()` tarafından çağrılmaz.
+
+    Ham stok koleksiyonu envanterin sahnedeki karşılığıdır: bir koşunun sonucuna göre
+    boyanınca *ham malzeme* olmaktan çıkıp *o koşunun* çıktısına dönüşür — birden fazla
+    seçenek denerken hangi lejantın geçerli olduğu belirsizleşir ve özgün malzemesi
+    (uncolor ile "yaklaşık" geri gelen) kaybolur.
+
+    Renk kodu zaten iki yerde duruyor: `design_option` parçaları ve `Nesting_Overlay` —
+    ikincisi parçaları ham levhanın ÜSTÜNE gerçek kesim konumunda dizer, yani hangi
+    parçanın hangi levhadan çıktığını boyamadan da doğrudan gösterir.
+    Geri almak için `uncolor_stock()`."""
+    print("[cut_optimizer] color_stock DEPRECATED — renk kodu için Nesting_Overlay'e bak.")
     c = bpy.data.collections.get(coll)
     if c is None:
         raise Exception("%s koleksiyonu yok." % coll)
@@ -614,9 +772,12 @@ def report_md(plan, path=None, source_name=None, option_name=OPTION_COLL):
     for x in plan["assign"]:
         used.setdefault(x["from"], []).append(x["part"])
     md += ["", "## Kaynak levha → parçalar (renk kodu)", "",
-           "Blender'da `%s` parçası ile `Raw_Flat_Manual`'daki kaynak levhası "
-           "**aynı renktedir**; obje adı `<prefix>_<parça>__<levha>`. "
-           "Kullanılmayan levhalar gri." % option_name,
+           "Blender'da `%s` içindeki parça, kesildiği ham levhanın rengindedir; obje adı "
+           "`<prefix><parça>__<levha>`. Levha üzerindeki gerçek yerleşim için "
+           "`Nesting_Overlay`: parçalar ham levhanın ÜSTÜNE kesim konumlarında dizilir "
+           "(sarı dikdörtgenler yeniden kullanılabilir artık). Ham stok koleksiyonunun "
+           "kendisi boyanmaz — envanterin sahnedeki karşılığıdır, bir koşunun çıktısı "
+           "değil." % option_name,
            "",
            "| Ham levha | Çıkan parçalar | Adet |", "|---|---|---|"] + [
         "| %s | %s | %d |" % (k, ", ".join(sorted(v)), len(v)) for k, v in sorted(used.items())]
@@ -638,23 +799,38 @@ def report_md(plan, path=None, source_name=None, option_name=OPTION_COLL):
     return path
 
 
-def run(layout=None, offset_mm=(0.0, 0.0, 0.0), clear=True, cfg=None,
+def run(source="auto", offset_mm=(0.0, 0.0, 0.0), clear=True, cfg=None,
         write_report=True, color=True, option_name=OPTION_COLL, report_name=None,
-        recolor_stock=True, overlay=True, nest_name=NEST_COLL):
-    """Uçtan uca: optimize → <option_name> kur → (istenirse) stoku renk kodla → rapor yaz.
+        recolor_stock=False, overlay=True, nest_name=NEST_COLL, archive=True):
+    """Uçtan uca: kaynağı çöz → optimize → **koşuyu arşivle** → sahneye kur → rapor yaz.
+
+    Varsayılan kaynak ekrandaki canlı tasarım (`resolve_layout("auto")`) — tasarım
+    aracında gördüğün şey optimize edilir, ayrıca dosyaya export etmen gerekmez.
+    Arşiv (`runs/<damga>/`) koşunun kalıcı kaydıdır; sahne yalnız görselleştirme.
 
     `option_name` / `report_name` farklı tasarımları ayrı koleksiyon/rapor olarak tutar.
-    `recolor_stock=False`: Raw_Flat_Manual'daki mevcut renk lejantını (başka bir
-    design_option'a ait) ezme — birden fazla tasarımı yan yana tutarken kullan."""
-    plan = optimize(layout, cfg=cfg)
+    `recolor_stock` **deprecated** ve varsayılan olarak kapalı: ham stok koleksiyonu
+    envanterin sahnedeki karşılığıdır, bir koşunun çıktısına göre boyanmaz. Hangi parça
+    hangi levhadan çıktığı `Nesting_Overlay`'de (parçalar levhanın üstünde, gerçek kesim
+    konumunda) ve raporda duruyor."""
+    plan = optimize(source, cfg=cfg)
+    arch = export_run(plan) if archive else None
     built = build_option(plan, offset_mm=offset_mm, clear=clear, color=color,
                           coll_name=option_name)
     leg = color_stock(plan) if (color and recolor_stock) else None
     nest = build_nesting_overlay(plan, coll_name=nest_name) if overlay else None
-    rep = report_md(plan, path=_report_path(report_name),
-                     source_name=os.path.basename(layout) if layout else None,
-                     option_name=option_name) if write_report else None
-    return {"objects": built["objects"], "collection": option_name, "cuts": plan["cuts"],
+    # Rapor koşu klasörüne yazılır (arşivle birlikte kalsın); ayrıca proje kökündeki
+    # DESIGN_OPTION.md "en son koşu" olarak tazelenir.
+    rep = None
+    if write_report:
+        rep = report_md(plan, path=_report_path(report_name), source_name=plan["source"],
+                        option_name=option_name)
+        if arch:
+            report_md(plan, path=os.path.join(arch["dir"], "DESIGN_OPTION_%s.md" % arch["stamp"]),
+                      source_name=plan["source"], option_name=option_name)
+    return {"source": plan["source"], "run": arch["stamp"] if arch else None,
+            "run_dir": arch["dir"] if arch else None,
+            "objects": built["objects"], "collection": option_name, "cuts": plan["cuts"],
             "area_m2": plan["area_m2"], "full_length": plan["full_length_parts"],
             "missing": plan["missing"], "legend": leg["legend"] if leg else None,
             "nesting": {"placed": nest["placed"], "sheets": nest["sheets"],

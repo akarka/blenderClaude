@@ -264,6 +264,15 @@ class NestingPlan(object):
             out.extend(s.rects())
         return out
 
+    def offcut_rects(self):
+        """Tüm levhaların kullanılabilir artıkları (levha adı eklenmiş)."""
+        out = []
+        for s in self.touched():
+            for r in s.offcut_rects():
+                r = dict(r); r["sheet"] = s.name
+                out.append(r)
+        return out
+
     def part_source(self):
         """parça id → levha adı."""
         return {r["part"]: r["sheet"] for r in self.rects()}

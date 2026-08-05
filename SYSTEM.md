@@ -205,8 +205,36 @@ MCP'den (9876) **ayrı** bir kanal.
   boşaltıp **en son** payload'ı uygular (ara haller atlanır).
 - Hedef `Live_Preview` koleksiyonu, `Live_` öneki — `Designed_Cabinet` korunur.
 - HTML'de "Canlı" toggle; her değişiklik ~80 ms debounce ile POST edilir.
-- Sınırlar: claude.ai Artifact'ten çalışmaz (CSP); `importlib.reload` öncesi
-  `kit.stop_serve()`; her uygulama bir `undo_push` ekler.
+- **Gelen layout saklanır**, yalnız geometriye çevrilip atılmaz: `kit.live_layout()`
+  ekrandaki tasarımın son halini dict olarak döndürür, `kit.live_stamp()` ne zaman
+  geldiğini. Ayrıca her uygulamada `live_layout.json`'a yazılır → modül reload'u,
+  tarayıcının kapanması ya da Blender'ın yeniden başlaması tasarımı düşürmez.
+  Kesim optimizasyonunun varsayılan kaynağı budur (bkz. §7): "gördüğün şeyi optimize et"
+  için ayrıca dosya export etmen gerekmez.
+- **Kanal durumu tek adresten:** `kit.live_status()` → port, server/timer canlı mı,
+  kuyrukta kaç payload, son gelen tasarım. "Blender'a bir şey gelmiyor" bununla teşhis edilir.
+- Server/kuyruk durumu modül global'lerinde değil, `bpy.app.driver_namespace` içindeki
+  ortak sözlükte tutulur — `importlib.reload` bunları sıfırlamasın diye (aşağıdaki tuzak).
+- Sınırlar: claude.ai Artifact'ten çalışmaz (CSP); her uygulama bir `undo_push` ekler.
+
+### Tuzak — reload öksüz server bırakır
+
+`importlib.reload(kit)` modül global'lerini tazeler ama **çalışan thread'i ve timer'ı
+öldürmez**. Durum modülde tutulsaydı yeni örnek eski server'ı ne görebilir ne
+durdurabilirdi; `allow_reuse_address` açıkken ikinci server aynı porta **sessizce**
+bağlanır ve POST'lar hangi listener'a düşerse oraya gider — tarayıcı `{"ok":true}` alır,
+Blender'a hiçbir şey ulaşmaz. İki önlem birlikte:
+
+- ortak durum sözlüğü (kuyruk tek nesne; `stop_serve()` eski httpd/timer'ı bulup kapatır),
+- `allow_reuse_address = False` → aynı hata sessizlik yerine "port kullanımda" der,
+- `_sweep_orphans()` — `serve()` her başlangıçta gc'de porta oturmuş **erişilemeyen**
+  server ve `_drain_inbox` timer'larını bulup kapatır. Ortak sözlük bundan sonrası için
+  yeterli; süpürme, durumu kendi global'lerinde tutan **önceki sürümlerden** kalan
+  kalıntılar için gerekli — onlara referans yoktur, `stop_serve` göremez.
+
+`serve()` zaten önce `stop_serve()` + süpürme yapar, yani reload'dan sonra doğrudan
+çağrılabilir. Teşhiste `kit.live_status()["listeners"]` **1 olmalı**; büyükse porta
+öksüz bir dinleyici oturmuş, POST'ların bir kısmı ona düşüyor demektir.
 
 ## 7. Kesim optimizasyonu — `cut_optimizer.py` + `nesting.py`
 
@@ -227,16 +255,53 @@ raporunu yazar.
   arkalık/kapak boyları. Serbest → yalnız dikey boyu (`tol_hi`, ±%20) ve kalınlık ikamesi
   (`thk_tol_mm`, şu an fiilen kısıt değil). Dikeyin üst sınırı **modülün yüksekliği**,
   alt sınırı üstüne oturan en yüksek rafın yüzü (raf boşta kalmasın).
-- **Renk kodu:** `Raw_Flat_Manual`, `design_option` ve `Nesting_Overlay` aynı kaynak-levha
-  rengini paylaşır; obje adı `__<levha>` ile biter.
+- **Renk kodu:** `design_option` ve `Nesting_Overlay` aynı kaynak-levha rengini paylaşır;
+  obje adı `__<levha>` ile biter. **Ham stok (`Raw_Flat_Manual`) boyanmaz** — envanterin
+  sahnedeki karşılığıdır, bir koşunun çıktısı değil; boyanınca birden fazla seçenek
+  denerken hangi lejantın geçerli olduğu belirsizleşir ve özgün malzemesi kaybolur.
+  Hangi parçanın hangi levhadan çıktığını `Nesting_Overlay` zaten doğrudan gösterir
+  (parçalar ham levhanın üstünde, gerçek kesim konumunda). `color_stock()` deprecated;
+  geri alma `uncolor_stock()`.
 - `fixtures` (envanter dosyasında) — "stoktaki şu levha zaten bu ölçüde bitmiş bir
   kapak/çekmece", yani ön-atama. `load_fixtures()` ile okunur; **eşleştirme mantığı henüz
   bağlanmadı.**
 
+### Kaynak seçimi — `resolve_layout`
+
+Kesim planının "hangi tasarım" sorusuna **tek** yanıtı olsun diye tüm girişler buradan
+geçer: `"auto"` (varsayılan — canlı tasarım varsa o, yoksa `panel_layout.json`),
+`"live"` (yalnız ekrandaki), dosya yolu, ya da doğrudan dict. Seçilen kaynağın etiketi
+(`live@2026-08-05 15:38:41` gibi) koşu manifestine yazılır.
+
+### Koşu arşivi — `runs/<damga>/`
+
+Her `opt.run()` bir klasöre yazılır. **Asıl kayıt burasıdır; sahnedeki geometri
+uçucudur** (sonraki koşu üstüne yazar). Dört dosya — iki girdi, iki çıktı:
+
+| Dosya | Yön | İçerik |
+|---|---|---|
+| `raw_html_output_<damga>.json` | girdi | tasarım aracının ürettiği layout, olduğu gibi |
+| `run_<damga>.json` | girdi | `cfg` (kerf/tolerans) + **stok anlık görüntüsü** + özet + dosya listesi |
+| `design_option_<damga>.json` | çıktı | optimize edilmiş layout + talep + parça↔levha eşleşmesi |
+| `nesting_<damga>.json` | çıktı | levha içi yerleşim: şerit, dikdörtgen, artık, kesim sayıları |
+
+Rapor da (`DESIGN_OPTION_<damga>.md`) aynı klasöre düşer; proje kökündeki
+`DESIGN_OPTION.md` "en son koşu" olarak tazelenir. `runs/latest.json` en son koşuyu
+işaret eder (klasör listelemeden bulunur).
+
+**Neden `run_...` şart:** envanter parça kesildikçe değişir, `cfg` de sonucu değiştirir.
+Tasarım + plan ikilisi tek başına "bu plan neden böyle çıktı" sorusunu yanıtlayamaz —
+hangi stoktan, hangi toleranslarla kesildiği yazılmazsa koşu ne doğrulanabilir ne de
+başka bir koşuyla karşılaştırılabilir. `demand` ayrı dosya değil: `raw`dan
+`kit.demand_list()` ile birebir yeniden üretilir (yine de design_option içine yazılır).
+
 ```python
 import cut_optimizer as opt
-opt.run()                       # optimize → design_option → stok renk kodu → rapor
-opt.optimize()                  # yalnız hesap (Blender gerekmez)
+opt.run()                         # canlı tasarım → arşiv + design_option + renk kodu + rapor
+opt.run(source="panel_layout.json")   # kaydedilmiş tasarım
+opt.optimize()                    # yalnız hesap (Blender gerekmez)
+opt.list_runs()                   # arşivdeki koşular, yeniden eskiye
+opt.load_run()                    # en son koşuyu geri oku (damga verilebilir)
 opt.save_stock(opt.read_stock())  # sahnedeki stoku envanter dosyasına yaz
 ```
 
@@ -251,6 +316,12 @@ adımına yazılmazsa** bir sonraki `execute_blender_code` çağrısında **kayb
 
 1. Tasarım aracını aç (`kit.serve()` sonrası `http://localhost:9877/`).
 2. Niş ölçülerini gir → **Modül ekle** → modüle gir (çift tık) → ayraç/raf/arkalık/kapak.
-3. "Canlı"yı işaretle → değişiklikler `Live_Preview`'a düşer.
-4. Sonucu kalıcılaştır: **JSON indir** → `panel_layout.json`, sonra `kit.import_layout()`.
-5. Kesim planı: `opt.run()` → `design_option` + `DESIGN_OPTION.md`.
+3. "Canlı"yı işaretle → değişiklikler `Live_Preview`'a düşer ve layout kit'te saklanır.
+4. Bağlam: `kit.build_context()` + `kit.build_plan()` (niş sınırı, duvarlar, kapı boşlukları).
+5. Kesim planı: `opt.run()` → **`runs/<damga>/`** (kalıcı kayıt) + `design_option`,
+   `Nesting_Overlay`, stok renk kodu, `DESIGN_OPTION.md`.
+6. Beğenilen tasarımı kalıcılaştır: **JSON indir** → `panel_layout.json` →
+   `kit.import_layout()` (`Designed_Cabinet`, canlı önizlemeden ayrı durur).
+
+Adım 5 için ayrıca dosya export etmeye gerek yok — `opt.run()` varsayılan olarak
+ekrandaki canlı tasarımı alır ve girdisini arşive kendisi yazar.

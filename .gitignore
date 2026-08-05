@@ -11,6 +11,16 @@ models/
 # Üretilen çıktılar (render/video/cephe export'ları)
 export/
 
+# Canlı tasarımın disk kopyası (önbellek — asıl kayıt runs/ altındaki koşu arşivi)
+live_layout.json
+
+# Koşu arşivi yereldir: her opt.run() yeni bir klasör açar, git'e girmez.
+# İstisna → aşağıdaki tek koşu ÖRNEK olarak izlenir: dört dosyanın formatı ve
+# birbirine nasıl bağlandığı sürüm kontrolünde canlı bir referans olarak dursun.
+# (runs/latest.json hareketli bir işaretçi — o da yerel.)
+runs/*
+!runs/20260805_161259/
+
 # Editör / OS artıkları
 Thumbs.db
 desktop.ini

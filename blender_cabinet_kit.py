@@ -18,12 +18,13 @@ Not: her yıkıcı/üretici metod sonunda bir undo adımı (`undo_push`) itilir 
 ile yaratılan objelerin MCP çağrıları arasında kalıcı olması için gereklidir (bu tuzak
 AGENTS.md'ye de eklenmeli).
 """
-import bpy, json, os, threading, http.server
+import bpy, json, os, time, threading, http.server
 
 # ---- sabitler ----
 PROJECT_DIR = os.path.dirname(__file__) if "__file__" in globals() \
     else r"C:/Users/ONCUOGLU/Documents/Kadir/projects/blenderClaude"
 DEFAULT_JSON = os.path.join(PROJECT_DIR, "panel_layout.json")
+LIVE_JSON    = os.path.join(PROJECT_DIR, "live_layout.json")   # canlı tasarımın disk kopyası
 
 ASSEMBLY_COLL = "Designed_Cabinet"     # dik kurulan dolap
 LIVE_COLL     = "Live_Preview"         # canlı güncelleme burayı kurar, Designed_Cabinet'a dokunmaz
@@ -508,9 +509,61 @@ def summary():
 # geri çağrısı (ANA thread) kuyruğu boşaltıp import_layout(data=..., dest_coll=LIVE_COLL) ile
 # LIVE_COLL koleksiyonuna uygular — Designed_Cabinet (import_layout()/rebuild() çıktısı) korunur.
 # GET / → tasarım aracını (panel_separator_designer.html) da servis eder → aynı origin, CORS yok.
-_SRV = {"httpd": None, "thread": None, "timer": False, "port": None}
-_INBOX = []
-_LOCK = threading.Lock()
+# Canlı kanalın durumu modül namespace'inde DEĞİL, reload'dan sağ çıkan ortak bir
+# sözlükte tutulur. Sebebi somut bir tuzak: `importlib.reload(kit)` modül global'lerini
+# yeniler ama çalışan server thread'ini ve timer'ı öldürmez. Durum modülde olsaydı yeni
+# örnek eski server'ı ne durdurabilir ne de görebilirdi; `allow_reuse_address` yüzünden
+# ikinci server aynı porta SESSİZCE bağlanır, POST'lar hangi listener'a düşerse oraya
+# gider ve ölü modülün kuyruğunda kaybolur — tarayıcı "ok" alır, Blender'a hiçbir şey
+# ulaşmaz. Ortak sözlükle: kuyruk tek nesne (öksüz handler bile doğru yere yazar),
+# stop_serve eski httpd/timer'ı bulup kapatır.
+_STATE = bpy.app.driver_namespace.setdefault("_cabinet_kit_live", {
+    "srv": {"httpd": None, "thread": None, "timer": None, "port": None},
+    "inbox": [], "lock": threading.Lock(),
+    "live": {"layout": None, "at": None},
+})
+_SRV   = _STATE["srv"]
+_INBOX = _STATE["inbox"]
+_LOCK  = _STATE["lock"]
+
+# Ekrandaki tasarımın SON hali. Yalnız Live_Preview geometrisi değil, layout'un KENDİSİ
+# saklanır: kesim planı "gördüğüm şeyi optimize et" diyebilsin diye. Ayrıca her uygulamada
+# LIVE_JSON'a yazılır → modül reload'u, Blender yeniden başlatması ve tarayıcının kapanması
+# tasarımı düşürmez. (Tarayıcıdan JSON kazımak çözüm değil: kaynak burada tek olmalı.)
+_LIVE = _STATE["live"]
+
+
+def live_layout(fallback=True):
+    """Tasarım aracının gönderdiği son layout (bağımsız kopya) — yoksa None.
+    `fallback` ile bellek boşsa LIVE_JSON disk kopyası okunur."""
+    L = _LIVE["layout"]
+    if L is None and fallback and os.path.exists(LIVE_JSON):
+        try:
+            with open(LIVE_JSON, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            _LIVE["layout"] = d.get("layout"); _LIVE["at"] = d.get("at")
+            L = _LIVE["layout"]
+        except Exception as e:
+            print("[cabinet_kit] live_layout okunamadı:", e)
+    return None if L is None else json.loads(json.dumps(L))
+
+
+def live_stamp():
+    """Canlı tasarımın en son ne zaman geldiği (YYYY-mm-dd HH:MM:SS) — yoksa None."""
+    if _LIVE["at"] is None:
+        live_layout()
+    return _LIVE["at"]
+
+
+def _remember_live(payload):
+    _LIVE["layout"] = payload
+    _LIVE["at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with open(LIVE_JSON, "w", encoding="utf-8") as f:
+            json.dump({"type": "live_layout_cache", "at": _LIVE["at"], "layout": payload},
+                      f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print("[cabinet_kit] live_layout yazılamadı:", e)
 
 class _DesignerHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):        # sessiz
@@ -538,7 +591,13 @@ class _DesignerHandler(http.server.BaseHTTPRequestHandler):
         elif self.path.split("?")[0] == "/health":
             with _LOCK:
                 n = len(_INBOX)
-            self._send(200, json.dumps({"ok": True, "queued": n}), "application/json")
+            # `has_layout` BELLEKTEKİ hali bildirir, disk önbelleğine düşmez: tasarım
+            # aracının gözcüsü tam da "Blender tarafı sıfırlandı mı" diye buna bakıyor.
+            # Önbellek sayılsaydı başka bir oturumun eski tasarımı yüzünden gözcü hiç
+            # tetiklenmez, ekrandaki tasarım Blender'a bir daha gitmezdi.
+            self._send(200, json.dumps({"ok": True, "queued": n,
+                                        "has_layout": _LIVE["layout"] is not None,
+                                        "at": _LIVE["at"]}), "application/json")
         else:
             self._send(404, "not found", "text/plain")
     def do_POST(self):
@@ -562,36 +621,105 @@ def _drain_inbox():
     if payload is not None:
         try:
             import_layout(data=payload, clear=False, context=False, plan=False, dest_coll=LIVE_COLL, prefix="Live_")
+            _remember_live(payload)      # geometri kuruldu → layout artık "ekrandaki tasarım"
         except Exception as e:
             print("[cabinet_kit] canlı uygulama hatası:", e)
     return 0.12   # sn — timer devam etsin
 
+class _Server(http.server.ThreadingHTTPServer):
+    # Bilerek KAPALI: açıkken, hâlâ dinleyen eski bir server varken yeni bind sessizce
+    # başarılı olur ve iki listener trafiği paylaşır (yukarıdaki nota bak). Kapalıyken
+    # aynı durum gürültülü bir "port kullanımda" hatası verir — teşhis edilebilir.
+    allow_reuse_address = False
+
+
+def _sweep_orphans(port):
+    """Modülden ERİŞİLEMEYEN server/timer kalıntılarını temizle → temizlenen sayısı.
+
+    Ortak durum sözlüğü bundan sonrası için yeterli, ama süreçte hâlâ ÖNCEKİ sürümden
+    kalmış (durumu kendi global'lerinde tutan) bir server/timer olabilir; onlara referans
+    yok, `stop_serve` göremez. Tek kalan yol: gc'de nesneyi bulup kapatmak. Kalıntı
+    zararsız değil — porta ikinci bir dinleyici olarak oturur, POST'ların bir kısmını
+    kapar ve ölü modülün kuyruğunda yutar (tarayıcı "ok" alır, Blender'a bir şey gelmez).
+    Bu yüzden `serve()` her başlangıçta süpürür."""
+    import gc, socketserver, types
+    n = 0
+    mine = _SRV.get("httpd")
+    for o in gc.get_objects():
+        try:
+            if isinstance(o, socketserver.TCPServer) and o is not mine \
+                    and getattr(o, "server_address", None) \
+                    and o.server_address[1] == port:
+                o.shutdown(); o.server_close(); n += 1
+        except Exception:
+            pass
+    for o in gc.get_objects():                 # eski modül sürümlerinin timer'ları
+        try:
+            if isinstance(o, types.FunctionType) and o.__name__ == "_drain_inbox" \
+                    and o is not _drain_inbox and bpy.app.timers.is_registered(o):
+                bpy.app.timers.unregister(o); n += 1
+        except Exception:
+            pass
+    if n:
+        print("[cabinet_kit] %d öksüz server/timer temizlendi (port %d)" % (n, port))
+    return n
+
+
 def serve(port=9877):
     """Canlı güncelleme server'ını başlatır. Tarayıcıda http://localhost:<port>/ aç.
-    MCP'nin 9876'sından ayrı bir kanaldır."""
+    MCP'nin 9876'sından ayrı bir kanaldır. Reload'dan sonra tekrar çağrılabilir:
+    durum ortak sözlükte olduğu için eski server/timer önce düzgünce kapatılır."""
     stop_serve()
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), _DesignerHandler)
+    _sweep_orphans(port)
+    httpd = _Server(("127.0.0.1", port), _DesignerHandler)
     t = threading.Thread(target=httpd.serve_forever, daemon=True); t.start()
     _SRV.update(httpd=httpd, thread=t, port=port)
-    if not _SRV["timer"]:
-        bpy.app.timers.register(_drain_inbox, persistent=True)
-        _SRV["timer"] = True
+    # Timer'ın KENDİSİ saklanır: reload sonrası fonksiyon nesnesi değişir, kayıtlı olan
+    # eskisidir — unregister ancak o nesneyle çalışır.
+    fn = _SRV.get("timer")
+    if fn is not None:
+        try:
+            bpy.app.timers.unregister(fn)
+        except Exception:
+            pass
+    bpy.app.timers.register(_drain_inbox, persistent=True)
+    _SRV["timer"] = _drain_inbox
     url = "http://localhost:%d/" % port
     print("[cabinet_kit] tasarım aracı servis ediliyor:", url)
     return {"url": url, "port": port}
 
 def stop_serve():
-    """Server'ı ve timer'ı durdurur."""
+    """Server'ı ve timer'ı durdurur (reload'dan önce çağır)."""
     if _SRV.get("httpd"):
         try:
             _SRV["httpd"].shutdown(); _SRV["httpd"].server_close()
         except Exception:
             pass
-    if _SRV.get("timer"):
+    fn = _SRV.get("timer")
+    if fn is not None:
         try:
-            bpy.app.timers.unregister(_drain_inbox)
+            bpy.app.timers.unregister(fn)
         except Exception:
             pass
-        _SRV["timer"] = False
+        _SRV["timer"] = None
     _SRV.update(httpd=None, thread=None)
     return {"stopped": True}
+
+
+def live_status():
+    """Canlı kanalın durumu — "neden Blender'a bir şey gelmiyor" sorusunun tek adresi.
+    `listeners` 1'den büyükse porta öksüz bir server oturmuştur → `serve()` süpürür."""
+    import gc, socketserver
+    n = 0
+    for o in gc.get_objects():
+        try:
+            if isinstance(o, socketserver.TCPServer) and getattr(o, "server_address", None) \
+                    and o.server_address[1] == (_SRV.get("port") or 0) \
+                    and getattr(o, "socket", None) and o.socket.fileno() != -1:
+                n += 1
+        except Exception:
+            pass
+    return {"port": _SRV.get("port"), "serving": _SRV.get("httpd") is not None,
+            "timer": _SRV.get("timer") is not None, "listeners": n, "queued": len(_INBOX),
+            "live_at": _LIVE["at"], "cache": os.path.exists(LIVE_JSON),
+            "modules": [m.get("name") for m in (_LIVE["layout"] or {}).get("modules", [])]}

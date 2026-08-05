@@ -1817,11 +1817,29 @@
   }
   function liveMaybe(){ if(!liveOn) return; clearTimeout(liveTimer);
     liveTimer=setTimeout(function(){ postLayout().catch(function(){}); }, 80); }
+
+  // ---- gözcü: Blender tarafı sıfırlanırsa tasarımı kendiliğinden geri gönder ----
+  // Yalnız "değişiklik olunca gönder" yetmiyor: kit reload edilince, öksüz server
+  // süpürülünce ya da Blender yeniden başlayınca sunucudaki layout kaybolur ve kullanıcı
+  // bir şey değiştirmedikçe kanal sessizce boş kalır — sonra "canlıyı optimize et"
+  // dendiğinde ortada tasarım olmaz. Gözcü /health'e bakar; sunucunun BELLEĞİNDE layout
+  // yoksa ekrandakini geri gönderir. Tek yön tarayıcıdan sunucuya olduğu için (sunucu
+  // tarayıcıyı çağıramaz) tazeleme sorumluluğu burada.
+  var liveWatch=null;
+  function watchTick(){
+    fetch(LIVE_BASE+"/health").then(function(r){ return r.json(); }).then(function(h){
+      if(!h.has_layout){ return postLayout().then(function(){ toast("Blender'a yeniden gönderildi"); }); }
+      setLiveDot("ok");
+    }).catch(function(){ setLiveDot("err"); });
+  }
+  function startWatch(){ stopWatch(); liveWatch=setInterval(watchTick, 3000); }
+  function stopWatch(){ if(liveWatch){ clearInterval(liveWatch); liveWatch=null; } }
+
   $("live").addEventListener("change", function(){
     liveOn=$("live").checked;
-    if(liveOn){ postLayout().then(function(){ toast("Canlı bağlandı"); })
+    if(liveOn){ postLayout().then(function(){ toast("Canlı bağlandı"); startWatch(); })
       .catch(function(){ toast("Blender'a ulaşılamadı — kit.serve() açık mı?"); $("live").checked=false; liveOn=false; }); }
-    else setLiveDot("");
+    else { stopWatch(); setLiveDot(""); }
   });
   $("sendBlender").addEventListener("click", function(){
     postLayout().then(function(){ toast("Blender'a gönderildi"); })

@@ -1,0 +1,1542 @@
+{
+  "type": "design_option",
+  "version": 1,
+  "units": "mm",
+  "stamp": "20260805_161259",
+  "source": "live@2026-08-05 16:12:49",
+  "layout": {
+    "type": "panel_layout",
+    "version": 4,
+    "units": "mm",
+    "niche": {
+      "W": 3100,
+      "H": 2400,
+      "D": 300
+    },
+    "params": {
+      "depth": 300,
+      "thickness": 18,
+      "outer_frame": false,
+      "frame_thickness": 18,
+      "back_thickness": 10,
+      "back_plane": 290,
+      "door_thickness": 18,
+      "door_gap": 3,
+      "door_mode": "overlay"
+    },
+    "modules": [
+      {
+        "name": "SAG",
+        "x": 2474,
+        "z": 0,
+        "w": 626,
+        "h": 2016,
+        "carcass": false,
+        "locked": false,
+        "hidden": false,
+        "thickness": 18,
+        "verticals": [
+          {
+            "x": 9,
+            "z0": 18,
+            "z1": 2016,
+            "depth": 290,
+            "length": 1998
+          },
+          {
+            "x": 617,
+            "z0": 18,
+            "z1": 2016,
+            "depth": 290,
+            "length": 1998
+          }
+        ],
+        "horizontals": [
+          {
+            "z": 9,
+            "x0": 18,
+            "x1": 608,
+            "depth": 290,
+            "length": 590,
+            "max_unsupported_span": 590
+          },
+          {
+            "z": 900,
+            "x0": 18,
+            "x1": 608,
+            "depth": 290,
+            "length": 590,
+            "max_unsupported_span": 590
+          },
+          {
+            "z": 1200,
+            "x0": 18,
+            "x1": 608,
+            "depth": 290,
+            "length": 590,
+            "max_unsupported_span": 590
+          },
+          {
+            "z": 1500,
+            "x0": 18,
+            "x1": 608,
+            "depth": 290,
+            "length": 590,
+            "max_unsupported_span": 590
+          },
+          {
+            "z": 1800,
+            "x0": 18,
+            "x1": 608,
+            "depth": 290,
+            "length": 590,
+            "max_unsupported_span": 590
+          },
+          {
+            "z": 2007,
+            "x0": 18,
+            "x1": 608,
+            "depth": 290,
+            "length": 590,
+            "max_unsupported_span": 590
+          }
+        ],
+        "backs": [
+          {
+            "x0": 0,
+            "x1": 626,
+            "z0": 0,
+            "z1": 2016,
+            "width": 626,
+            "height": 2016,
+            "autofit": true
+          }
+        ],
+        "doors": []
+      },
+      {
+        "name": "SOL",
+        "x": 0,
+        "z": 0,
+        "w": 616,
+        "h": 1499,
+        "carcass": false,
+        "locked": false,
+        "hidden": false,
+        "thickness": 18,
+        "verticals": [
+          {
+            "x": 9,
+            "z0": 18,
+            "z1": 1499,
+            "depth": 290,
+            "length": 1481
+          },
+          {
+            "x": 607,
+            "z0": 0,
+            "z1": 1499,
+            "depth": 290,
+            "length": 1499
+          }
+        ],
+        "horizontals": [
+          {
+            "z": 9,
+            "x0": 18,
+            "x1": 607,
+            "depth": 290,
+            "length": 589,
+            "max_unsupported_span": 589
+          },
+          {
+            "z": 288,
+            "x0": 18,
+            "x1": 607,
+            "depth": 290,
+            "length": 589,
+            "max_unsupported_span": 589
+          },
+          {
+            "z": 590,
+            "x0": 18,
+            "x1": 607,
+            "depth": 290,
+            "length": 589,
+            "max_unsupported_span": 589
+          },
+          {
+            "z": 900,
+            "x0": 18,
+            "x1": 607,
+            "depth": 290,
+            "length": 589,
+            "max_unsupported_span": 589
+          },
+          {
+            "z": 1190,
+            "x0": 18,
+            "x1": 607,
+            "depth": 290,
+            "length": 589,
+            "max_unsupported_span": 589
+          },
+          {
+            "z": 1490,
+            "x0": 18,
+            "x1": 616,
+            "depth": 290,
+            "length": 598,
+            "max_unsupported_span": 589
+          }
+        ],
+        "backs": [
+          {
+            "x0": 0,
+            "x1": 616,
+            "z0": 0,
+            "z1": 1499,
+            "width": 616,
+            "height": 1499,
+            "autofit": true
+          }
+        ],
+        "doors": []
+      },
+      {
+        "name": "M4",
+        "x": 616,
+        "z": 1182,
+        "w": 474,
+        "h": 618,
+        "carcass": true,
+        "locked": false,
+        "hidden": false,
+        "thickness": 18,
+        "verticals": [],
+        "horizontals": [],
+        "backs": [
+          {
+            "x0": 0,
+            "x1": 474,
+            "z0": 0,
+            "z1": 618,
+            "width": 474,
+            "height": 618,
+            "autofit": false
+          }
+        ],
+        "doors": [
+          {
+            "x0": 11,
+            "x1": 464,
+            "z0": 11,
+            "z1": 608,
+            "width": 453,
+            "height": 597,
+            "hinge": "left"
+          }
+        ]
+      },
+      {
+        "name": "ayna",
+        "x": 1143,
+        "z": 0,
+        "w": 857,
+        "h": 1800,
+        "carcass": true,
+        "locked": false,
+        "hidden": false,
+        "thickness": 18,
+        "verticals": [
+          {
+            "x": 203,
+            "z0": 296,
+            "z1": 1800,
+            "depth": 10,
+            "length": 1504
+          },
+          {
+            "x": 603,
+            "z0": 296,
+            "z1": 1800,
+            "depth": 10,
+            "length": 1504
+          }
+        ],
+        "horizontals": [
+          {
+            "z": 296,
+            "x0": 0,
+            "x1": 857,
+            "depth": 290,
+            "length": 857,
+            "max_unsupported_span": 400
+          },
+          {
+            "z": 314,
+            "x0": 203,
+            "x1": 603,
+            "depth": 10,
+            "length": 400,
+            "max_unsupported_span": 400
+          },
+          {
+            "z": 602,
+            "x0": 603,
+            "x1": 857,
+            "depth": 290,
+            "length": 254,
+            "max_unsupported_span": 254
+          },
+          {
+            "z": 904,
+            "x0": 0,
+            "x1": 203,
+            "depth": 290,
+            "length": 203,
+            "max_unsupported_span": 203
+          },
+          {
+            "z": 1204,
+            "x0": 603,
+            "x1": 857,
+            "depth": 290,
+            "length": 254,
+            "max_unsupported_span": 254
+          },
+          {
+            "z": 1504,
+            "x0": 0,
+            "x1": 203,
+            "depth": 290,
+            "length": 203,
+            "max_unsupported_span": 203
+          },
+          {
+            "z": 1773,
+            "x0": 203,
+            "x1": 603,
+            "depth": 10,
+            "length": 400,
+            "max_unsupported_span": 400
+          }
+        ],
+        "backs": [
+          {
+            "x0": 18,
+            "x1": 839,
+            "z0": 0,
+            "z1": 1782,
+            "width": 821,
+            "height": 1782,
+            "autofit": false
+          }
+        ],
+        "doors": []
+      },
+      {
+        "name": "M4-kopya",
+        "x": 2000,
+        "z": 881,
+        "w": 474,
+        "h": 618,
+        "carcass": true,
+        "locked": false,
+        "hidden": false,
+        "thickness": 18,
+        "verticals": [],
+        "horizontals": [],
+        "backs": [
+          {
+            "x0": 0,
+            "x1": 474,
+            "z0": 0,
+            "z1": 618,
+            "width": 474,
+            "height": 618,
+            "autofit": false
+          }
+        ],
+        "doors": [
+          {
+            "x0": 11,
+            "x1": 464,
+            "z0": 11,
+            "z1": 608,
+            "width": 453,
+            "height": 597,
+            "hinge": "left"
+          }
+        ]
+      }
+    ],
+    "verticals": [
+      {
+        "x": 2483,
+        "z0": 18,
+        "z1": 2016,
+        "depth": 290,
+        "length": 1998,
+        "module": "SAG"
+      },
+      {
+        "x": 3091,
+        "z0": 18,
+        "z1": 2016,
+        "depth": 290,
+        "length": 1998,
+        "module": "SAG"
+      },
+      {
+        "x": 9,
+        "z0": 18,
+        "z1": 1499,
+        "depth": 290,
+        "length": 1481,
+        "module": "SOL"
+      },
+      {
+        "x": 607,
+        "z0": 0,
+        "z1": 1499,
+        "depth": 290,
+        "length": 1499,
+        "module": "SOL"
+      },
+      {
+        "x": 1346,
+        "z0": 296,
+        "z1": 1800,
+        "depth": 10,
+        "length": 1504,
+        "module": "ayna"
+      },
+      {
+        "x": 1746,
+        "z0": 296,
+        "z1": 1800,
+        "depth": 10,
+        "length": 1504,
+        "module": "ayna"
+      }
+    ],
+    "horizontals": [
+      {
+        "z": 9,
+        "x0": 2492,
+        "x1": 3082,
+        "depth": 290,
+        "length": 590,
+        "max_unsupported_span": 590,
+        "module": "SAG"
+      },
+      {
+        "z": 900,
+        "x0": 2492,
+        "x1": 3082,
+        "depth": 290,
+        "length": 590,
+        "max_unsupported_span": 590,
+        "module": "SAG"
+      },
+      {
+        "z": 1200,
+        "x0": 2492,
+        "x1": 3082,
+        "depth": 290,
+        "length": 590,
+        "max_unsupported_span": 590,
+        "module": "SAG"
+      },
+      {
+        "z": 1500,
+        "x0": 2492,
+        "x1": 3082,
+        "depth": 290,
+        "length": 590,
+        "max_unsupported_span": 590,
+        "module": "SAG"
+      },
+      {
+        "z": 1800,
+        "x0": 2492,
+        "x1": 3082,
+        "depth": 290,
+        "length": 590,
+        "max_unsupported_span": 590,
+        "module": "SAG"
+      },
+      {
+        "z": 2007,
+        "x0": 2492,
+        "x1": 3082,
+        "depth": 290,
+        "length": 590,
+        "max_unsupported_span": 590,
+        "module": "SAG"
+      },
+      {
+        "z": 9,
+        "x0": 18,
+        "x1": 607,
+        "depth": 290,
+        "length": 589,
+        "max_unsupported_span": 589,
+        "module": "SOL"
+      },
+      {
+        "z": 288,
+        "x0": 18,
+        "x1": 607,
+        "depth": 290,
+        "length": 589,
+        "max_unsupported_span": 589,
+        "module": "SOL"
+      },
+      {
+        "z": 590,
+        "x0": 18,
+        "x1": 607,
+        "depth": 290,
+        "length": 589,
+        "max_unsupported_span": 589,
+        "module": "SOL"
+      },
+      {
+        "z": 900,
+        "x0": 18,
+        "x1": 607,
+        "depth": 290,
+        "length": 589,
+        "max_unsupported_span": 589,
+        "module": "SOL"
+      },
+      {
+        "z": 1190,
+        "x0": 18,
+        "x1": 607,
+        "depth": 290,
+        "length": 589,
+        "max_unsupported_span": 589,
+        "module": "SOL"
+      },
+      {
+        "z": 1490,
+        "x0": 18,
+        "x1": 616,
+        "depth": 290,
+        "length": 598,
+        "max_unsupported_span": 589,
+        "module": "SOL"
+      },
+      {
+        "z": 296,
+        "x0": 1143,
+        "x1": 2000,
+        "depth": 290,
+        "length": 857,
+        "max_unsupported_span": 400,
+        "module": "ayna"
+      },
+      {
+        "z": 314,
+        "x0": 1346,
+        "x1": 1746,
+        "depth": 10,
+        "length": 400,
+        "max_unsupported_span": 400,
+        "module": "ayna"
+      },
+      {
+        "z": 602,
+        "x0": 1746,
+        "x1": 2000,
+        "depth": 290,
+        "length": 254,
+        "max_unsupported_span": 254,
+        "module": "ayna"
+      },
+      {
+        "z": 904,
+        "x0": 1143,
+        "x1": 1346,
+        "depth": 290,
+        "length": 203,
+        "max_unsupported_span": 203,
+        "module": "ayna"
+      },
+      {
+        "z": 1204,
+        "x0": 1746,
+        "x1": 2000,
+        "depth": 290,
+        "length": 254,
+        "max_unsupported_span": 254,
+        "module": "ayna"
+      },
+      {
+        "z": 1504,
+        "x0": 1143,
+        "x1": 1346,
+        "depth": 290,
+        "length": 203,
+        "max_unsupported_span": 203,
+        "module": "ayna"
+      },
+      {
+        "z": 1773,
+        "x0": 1346,
+        "x1": 1746,
+        "depth": 10,
+        "length": 400,
+        "max_unsupported_span": 400,
+        "module": "ayna"
+      }
+    ],
+    "backs": [
+      {
+        "x0": 2474,
+        "x1": 3100,
+        "z0": 0,
+        "z1": 2016,
+        "width": 626,
+        "height": 2016,
+        "module": "SAG"
+      },
+      {
+        "x0": 0,
+        "x1": 616,
+        "z0": 0,
+        "z1": 1499,
+        "width": 616,
+        "height": 1499,
+        "module": "SOL"
+      },
+      {
+        "x0": 616,
+        "x1": 1090,
+        "z0": 1182,
+        "z1": 1800,
+        "width": 474,
+        "height": 618,
+        "module": "M4"
+      },
+      {
+        "x0": 1161,
+        "x1": 1982,
+        "z0": 0,
+        "z1": 1782,
+        "width": 821,
+        "height": 1782,
+        "module": "ayna"
+      },
+      {
+        "x0": 2000,
+        "x1": 2474,
+        "z0": 881,
+        "z1": 1499,
+        "width": 474,
+        "height": 618,
+        "module": "M4-kopya"
+      }
+    ],
+    "doors": [
+      {
+        "x0": 627,
+        "x1": 1080,
+        "z0": 1193,
+        "z1": 1790,
+        "width": 453,
+        "height": 597,
+        "hinge": "left",
+        "module": "M4"
+      },
+      {
+        "x0": 2011,
+        "x1": 2464,
+        "z0": 892,
+        "z1": 1489,
+        "width": 453,
+        "height": 597,
+        "hinge": "left",
+        "module": "M4-kopya"
+      }
+    ],
+    "checks": {
+      "depth_over_mm": 0,
+      "door_protrusion_mm": 18
+    }
+  },
+  "demand": [
+    {
+      "id": "SAG_Vsep_1",
+      "role": "vertical",
+      "len": 1998.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 1998.0,
+      "min_len": 1998.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Vsep_2",
+      "role": "vertical",
+      "len": 1998.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 1998.0,
+      "min_len": 1998.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Shelf_1",
+      "role": "horizontal",
+      "len": 590.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 590.0,
+      "min_len": 0.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Shelf_2",
+      "role": "horizontal",
+      "len": 590.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 590.0,
+      "min_len": 0.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Shelf_3",
+      "role": "horizontal",
+      "len": 590.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 590.0,
+      "min_len": 0.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Shelf_4",
+      "role": "horizontal",
+      "len": 590.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 590.0,
+      "min_len": 0.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Shelf_5",
+      "role": "horizontal",
+      "len": 590.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 590.0,
+      "min_len": 0.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Shelf_6",
+      "role": "horizontal",
+      "len": 590.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 590.0,
+      "min_len": 0.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SAG_Back_1",
+      "role": "back",
+      "len": 2016.0,
+      "depth": 626.0,
+      "thk": 10.0,
+      "max_len": 2016.0,
+      "min_len": 0.0,
+      "module": "SAG"
+    },
+    {
+      "id": "SOL_Vsep_1",
+      "role": "vertical",
+      "len": 1481.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 1481.0,
+      "min_len": 1481.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Vsep_2",
+      "role": "vertical",
+      "len": 1499.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 1499.0,
+      "min_len": 1499.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Shelf_1",
+      "role": "horizontal",
+      "len": 589.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 589.0,
+      "min_len": 0.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Shelf_2",
+      "role": "horizontal",
+      "len": 589.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 589.0,
+      "min_len": 0.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Shelf_3",
+      "role": "horizontal",
+      "len": 589.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 589.0,
+      "min_len": 0.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Shelf_4",
+      "role": "horizontal",
+      "len": 589.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 589.0,
+      "min_len": 0.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Shelf_5",
+      "role": "horizontal",
+      "len": 589.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 589.0,
+      "min_len": 0.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Shelf_6",
+      "role": "horizontal",
+      "len": 598.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 598.0,
+      "min_len": 0.0,
+      "module": "SOL"
+    },
+    {
+      "id": "SOL_Back_1",
+      "role": "back",
+      "len": 1499.0,
+      "depth": 616.0,
+      "thk": 10.0,
+      "max_len": 1499.0,
+      "min_len": 0.0,
+      "module": "SOL"
+    },
+    {
+      "id": "M4_Case_L",
+      "role": "case",
+      "len": 618.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 618.0,
+      "min_len": 0.0,
+      "module": "M4"
+    },
+    {
+      "id": "M4_Case_R",
+      "role": "case",
+      "len": 618.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 618.0,
+      "min_len": 0.0,
+      "module": "M4"
+    },
+    {
+      "id": "M4_Case_B",
+      "role": "case",
+      "len": 438.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 474.0,
+      "min_len": 0.0,
+      "module": "M4"
+    },
+    {
+      "id": "M4_Case_T",
+      "role": "case",
+      "len": 438.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 474.0,
+      "min_len": 0.0,
+      "module": "M4"
+    },
+    {
+      "id": "M4_Back_1",
+      "role": "back",
+      "len": 618.0,
+      "depth": 474.0,
+      "thk": 10.0,
+      "max_len": 618.0,
+      "min_len": 0.0,
+      "module": "M4"
+    },
+    {
+      "id": "M4_Door_1",
+      "role": "door",
+      "len": 597.0,
+      "depth": 453.0,
+      "thk": 18.0,
+      "max_len": 597.0,
+      "min_len": 0.0,
+      "module": "M4"
+    },
+    {
+      "id": "ayna_Case_L",
+      "role": "case",
+      "len": 1800.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 1800.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Case_R",
+      "role": "case",
+      "len": 1800.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 1800.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Case_B",
+      "role": "case",
+      "len": 821.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 857.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Case_T",
+      "role": "case",
+      "len": 821.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 857.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Vsep_1",
+      "role": "vertical",
+      "len": 1504.0,
+      "depth": 10.0,
+      "thk": 18.0,
+      "max_len": 1504.0,
+      "min_len": 1486.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Vsep_2",
+      "role": "vertical",
+      "len": 1504.0,
+      "depth": 10.0,
+      "thk": 18.0,
+      "max_len": 1504.0,
+      "min_len": 1486.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Shelf_1",
+      "role": "horizontal",
+      "len": 857.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 857.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Shelf_2",
+      "role": "horizontal",
+      "len": 400.0,
+      "depth": 10.0,
+      "thk": 18.0,
+      "max_len": 400.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Shelf_3",
+      "role": "horizontal",
+      "len": 254.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 254.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Shelf_4",
+      "role": "horizontal",
+      "len": 203.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 203.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Shelf_5",
+      "role": "horizontal",
+      "len": 254.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 254.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Shelf_6",
+      "role": "horizontal",
+      "len": 203.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 203.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Shelf_7",
+      "role": "horizontal",
+      "len": 400.0,
+      "depth": 10.0,
+      "thk": 18.0,
+      "max_len": 400.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "ayna_Back_1",
+      "role": "back",
+      "len": 1782.0,
+      "depth": 821.0,
+      "thk": 10.0,
+      "max_len": 1782.0,
+      "min_len": 0.0,
+      "module": "ayna"
+    },
+    {
+      "id": "M4-kopya_Case_L",
+      "role": "case",
+      "len": 618.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 618.0,
+      "min_len": 0.0,
+      "module": "M4-kopya"
+    },
+    {
+      "id": "M4-kopya_Case_R",
+      "role": "case",
+      "len": 618.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 618.0,
+      "min_len": 0.0,
+      "module": "M4-kopya"
+    },
+    {
+      "id": "M4-kopya_Case_B",
+      "role": "case",
+      "len": 438.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 474.0,
+      "min_len": 0.0,
+      "module": "M4-kopya"
+    },
+    {
+      "id": "M4-kopya_Case_T",
+      "role": "case",
+      "len": 438.0,
+      "depth": 290.0,
+      "thk": 18.0,
+      "max_len": 474.0,
+      "min_len": 0.0,
+      "module": "M4-kopya"
+    },
+    {
+      "id": "M4-kopya_Back_1",
+      "role": "back",
+      "len": 618.0,
+      "depth": 474.0,
+      "thk": 10.0,
+      "max_len": 618.0,
+      "min_len": 0.0,
+      "module": "M4-kopya"
+    },
+    {
+      "id": "M4-kopya_Door_1",
+      "role": "door",
+      "len": 597.0,
+      "depth": 453.0,
+      "thk": 18.0,
+      "max_len": 597.0,
+      "min_len": 0.0,
+      "module": "M4-kopya"
+    }
+  ],
+  "assign": [
+    {
+      "part": "SAG_Back_1",
+      "role": "back",
+      "need_mm": 2016,
+      "cut_mm": 2016,
+      "depth_mm": 626,
+      "from": "group_8",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Vsep_1",
+      "role": "vertical",
+      "need_mm": 1998,
+      "cut_mm": 1998,
+      "depth_mm": 290,
+      "from": "group_12",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Vsep_2",
+      "role": "vertical",
+      "need_mm": 1998,
+      "cut_mm": 1998,
+      "depth_mm": 290,
+      "from": "group_12",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Case_L",
+      "role": "case",
+      "need_mm": 1800,
+      "cut_mm": 1800,
+      "depth_mm": 290,
+      "from": "group_12",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Case_R",
+      "role": "case",
+      "need_mm": 1800,
+      "cut_mm": 1800,
+      "depth_mm": 290,
+      "from": "group_10",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Vsep_1",
+      "role": "vertical",
+      "need_mm": 1504,
+      "cut_mm": 1504,
+      "depth_mm": 10,
+      "from": "group_7",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Vsep_2",
+      "role": "vertical",
+      "need_mm": 1504,
+      "cut_mm": 1504,
+      "depth_mm": 10,
+      "from": "group_7",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Shelf_1",
+      "role": "horizontal",
+      "need_mm": 857,
+      "cut_mm": 857,
+      "depth_mm": 290,
+      "from": "group_45",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Case_B",
+      "role": "case",
+      "need_mm": 821,
+      "cut_mm": 821,
+      "depth_mm": 290,
+      "from": "group_35",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Case_T",
+      "role": "case",
+      "need_mm": 821,
+      "cut_mm": 821,
+      "depth_mm": 290,
+      "from": "group_46",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "M4_Case_L",
+      "role": "case",
+      "need_mm": 618,
+      "cut_mm": 618,
+      "depth_mm": 290,
+      "from": "group_33",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "M4_Case_R",
+      "role": "case",
+      "need_mm": 618,
+      "cut_mm": 618,
+      "depth_mm": 290,
+      "from": "group_33",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "M4_Back_1",
+      "role": "back",
+      "need_mm": 618,
+      "cut_mm": 618,
+      "depth_mm": 474,
+      "from": "group_5",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "M4-kopya_Case_L",
+      "role": "case",
+      "need_mm": 618,
+      "cut_mm": 618,
+      "depth_mm": 290,
+      "from": "group_33",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "M4-kopya_Case_R",
+      "role": "case",
+      "need_mm": 618,
+      "cut_mm": 618,
+      "depth_mm": 290,
+      "from": "group_33",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "M4-kopya_Back_1",
+      "role": "back",
+      "need_mm": 618,
+      "cut_mm": 618,
+      "depth_mm": 474,
+      "from": "group_5",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "SOL_Shelf_6",
+      "role": "horizontal",
+      "need_mm": 598,
+      "cut_mm": 598,
+      "depth_mm": 290,
+      "from": "group_29",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "M4_Door_1",
+      "role": "door",
+      "need_mm": 597,
+      "cut_mm": 597,
+      "depth_mm": 453,
+      "from": "group_9",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "M4-kopya_Door_1",
+      "role": "door",
+      "need_mm": 597,
+      "cut_mm": 597,
+      "depth_mm": 453,
+      "from": "group_9",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Shelf_1",
+      "role": "horizontal",
+      "need_mm": 590,
+      "cut_mm": 590,
+      "depth_mm": 290,
+      "from": "group_29",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Shelf_2",
+      "role": "horizontal",
+      "need_mm": 590,
+      "cut_mm": 590,
+      "depth_mm": 290,
+      "from": "group_30",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Shelf_3",
+      "role": "horizontal",
+      "need_mm": 590,
+      "cut_mm": 590,
+      "depth_mm": 290,
+      "from": "group_30",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Shelf_4",
+      "role": "horizontal",
+      "need_mm": 590,
+      "cut_mm": 590,
+      "depth_mm": 290,
+      "from": "group_31",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Shelf_5",
+      "role": "horizontal",
+      "need_mm": 590,
+      "cut_mm": 590,
+      "depth_mm": 290,
+      "from": "group_31",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "SAG_Shelf_6",
+      "role": "horizontal",
+      "need_mm": 590,
+      "cut_mm": 590,
+      "depth_mm": 290,
+      "from": "group_32",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "SOL_Shelf_1",
+      "role": "horizontal",
+      "need_mm": 589,
+      "cut_mm": 589,
+      "depth_mm": 290,
+      "from": "group_32",
+      "thk_mm": 18.0,
+      "full_length": false
+    },
+    {
+      "part": "SOL_Shelf_2",
+      "role": "horizontal",
+      "need_mm": 589,
+      "cut_mm": 589,
+      "depth_mm": 290,
+      "from": "group_51",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "SOL_Shelf_3",
+      "role": "horizontal",
+      "need_mm": 589,
+      "cut_mm": 589,
+      "depth_mm": 290,
+      "from": "group_51",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "SOL_Shelf_4",
+      "role": "horizontal",
+      "need_mm": 589,
+      "cut_mm": 589,
+      "depth_mm": 290,
+      "from": "group_51",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "SOL_Shelf_5",
+      "role": "horizontal",
+      "need_mm": 589,
+      "cut_mm": 589,
+      "depth_mm": 290,
+      "from": "group_43",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "M4_Case_B",
+      "role": "case",
+      "need_mm": 438,
+      "cut_mm": 438,
+      "depth_mm": 290,
+      "from": "group_51",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "M4_Case_T",
+      "role": "case",
+      "need_mm": 438,
+      "cut_mm": 438,
+      "depth_mm": 290,
+      "from": "group_51",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "M4-kopya_Case_B",
+      "role": "case",
+      "need_mm": 438,
+      "cut_mm": 438,
+      "depth_mm": 290,
+      "from": "group_51",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "M4-kopya_Case_T",
+      "role": "case",
+      "need_mm": 438,
+      "cut_mm": 438,
+      "depth_mm": 290,
+      "from": "group_43",
+      "thk_mm": 15.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Shelf_2",
+      "role": "horizontal",
+      "need_mm": 400,
+      "cut_mm": 400,
+      "depth_mm": 10,
+      "from": "group_7",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Shelf_7",
+      "role": "horizontal",
+      "need_mm": 400,
+      "cut_mm": 400,
+      "depth_mm": 10,
+      "from": "group_7",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Shelf_3",
+      "role": "horizontal",
+      "need_mm": 254,
+      "cut_mm": 254,
+      "depth_mm": 290,
+      "from": "group_38",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Shelf_5",
+      "role": "horizontal",
+      "need_mm": 254,
+      "cut_mm": 254,
+      "depth_mm": 290,
+      "from": "group_37",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Shelf_4",
+      "role": "horizontal",
+      "need_mm": 203,
+      "cut_mm": 203,
+      "depth_mm": 290,
+      "from": "group_12",
+      "thk_mm": 20.0,
+      "full_length": false
+    },
+    {
+      "part": "ayna_Shelf_6",
+      "role": "horizontal",
+      "need_mm": 203,
+      "cut_mm": 203,
+      "depth_mm": 290,
+      "from": "group_10",
+      "thk_mm": 20.0,
+      "full_length": false
+    }
+  ],
+  "missing": [
+    {
+      "part": "ayna_Back_1",
+      "need_mm": 1782,
+      "depth_mm": 821,
+      "thk_mm": 10.0
+    },
+    {
+      "part": "SOL_Vsep_2",
+      "need_mm": 1499,
+      "depth_mm": 290,
+      "thk_mm": 18.0
+    },
+    {
+      "part": "SOL_Back_1",
+      "need_mm": 1499,
+      "depth_mm": 616,
+      "thk_mm": 10.0
+    },
+    {
+      "part": "SOL_Vsep_1",
+      "need_mm": 1481,
+      "depth_mm": 290,
+      "thk_mm": 18.0
+    }
+  ],
+  "full_length_parts": []
+}
