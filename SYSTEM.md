@@ -76,6 +76,29 @@ dört yönde ışın tarayarak bulur (ayraçlar kısmi olabildiği için doğru 
 > toggle'ında kutu her seferinde 2×kalınlık küçülüp salınıma girerdi. Satırdaki ⟲/□
 > anahtarı hangi halde olduğunu gösterir ve elle çevirir.
 
+**Rafın üç uyum kipi** (`fit`) — satırdaki üç durumlu anahtar, tıkladıkça döner:
+
+| Kip | Anahtar | Davranış |
+|---|---|---|
+| `between` | ⇥⇤ | Rafın **merkezini çevreleyen gözün ağzına** oturur (komşu iki dikeyin iç yüzleri). Yeni rafların varsayılanı. |
+| `full` | ↔ | Modülün iç kutusunu boydan boya kaplar. |
+| `free` | □ | Elle; uyum uygulanmaz. Ucu sürüklemek veya satırdaki ölçüye dokunmak rafı **otomatik olarak buna çevirir**. |
+
+`between`/`full` raflar arkalıktaki "izleyen" hali gibi **sınırı tanımlamaz, izler**
+(`contentBox` onları dışarıda bırakır) — yoksa geri besleme olurdu: raf iç kutuya
+yayılır, kutu rafa göre büyür, modül şişerdi. Uyum her `fitModule`'da yeniden uygulanır.
+
+> **Neden gerekliydi:** snap yalnız sürükleme *sırasında* çalışır. Sürükleme bitince
+> `fitModule` parçaları kaydırıp kutuyu yeniden hesaplar ve o artığı hiçbir şey yeniden
+> yaslamaz. Üretilen tasarımlarda 1–18 mm'lik sapmalar böyle kalıcılaşmıştı
+> (ölçüldü: `SAG` arkalığı solda 5 mm taşmış / sağda 18 mm eksik, `SAG1` 11 mm, `M4` 1 mm).
+> Uyum kipi, hizayı sürüklemeye değil bildirime bağlayarak sorunu kaynağında keser.
+
+> **Sınır:** rafın merkezi bir dikeyin *içine* düşerse o dikey yok sayılır ve raf onu
+> aşarak yayılmaya devam eder — hangi tarafa oturacağı belirsiz olduğu için. O durumda
+> makas (`böl`) düğmesi kullanılır; bölünen parçalar kipi devralır (`full` → `between`,
+> çünkü her parçanın iç kutuyu kaplaması hepsini üst üste bindirirdi).
+
 ### Cetvel, kılavuz, snap
 
 - Üstte ve solda mm cetveli; adım ölçeğe göre 10–1000 arası seçilir (çizgi ~8 px altına

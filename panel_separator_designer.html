@@ -507,8 +507,40 @@
       b.z0=Math.round(ib.zlo); b.z1=Math.round(ib.zhi);
     });
   }
+  // ---- rafın uyum kipi ----
+  // Arkalıktaki izleyen/serbest ikilisinin raf karşılığı, ama ÜÇ durumlu. İhtiyaç somut:
+  // elle sürüklenen raf bir daha hizalanmıyordu. Snap yalnız sürükleme SIRASINDA çalışır;
+  // sonrasında fitModule parçaları kaydırıp kutuyu yeniden hesaplar ve o artığı kimse
+  // yeniden yaslamaz. Üretilen tasarımlarda 1–18mm'lik sapmalar böyle kalıcılaştı.
+  //   between — komşu iki dikeyin İÇ yüzleri arasına oturur (yeni rafların varsayılanı)
+  //   full    — modülün iç kutusunu boydan boya kaplar
+  //   free    — elle; hiçbir uyum uygulanmaz (alan yoksa varsayılan: eski tasarımlar oynamasın)
+  var FITS=["between","full","free"];
+  function shelfFit(o){ return FITS.indexOf(o.fit)>=0 ? o.fit : "free"; }
+  function freeShelf(m,o){ if(m && m.horizontals.indexOf(o)>=0) o.fit="free"; }
+  function syncShelves(m){
+    var ib=modInner(m), h=S.thk/2;
+    m.horizontals.forEach(function(o){
+      var f=shelfFit(o); if(f==="free") return;
+      if(f==="full"){ o.x0=Math.round(ib.xlo); o.x1=Math.round(ib.xhi); return; }
+      // between: rafın kendi orta noktasını çevreleyen gözün ağzı — cellAt ile aynı
+      // ışın taraması, ama tek eksende ve rafın bulunduğu yükseklikte.
+      var c=(o.x0+o.x1)/2, lo=ib.xlo, hi=ib.xhi;
+      m.verticals.forEach(function(v){
+        if(v.z0>=o.z || v.z1<=o.z) return;      // bu yükseklikte kesişmiyor
+        var l=v.x-h, r=v.x+h;
+        if(l<c && r>c) return;                  // raf merkezi dikeyin içinde → yok say
+        if(r<=c){ if(r>lo) lo=r; } else if(l<hi) hi=l;
+      });
+      if(hi-lo>=20){ o.x0=Math.round(lo); o.x1=Math.round(hi); }
+    });
+  }
   function contentBox(m){
-    var main=m.verticals.concat(m.horizontals).concat(m.doors)
+    // Uyumlu (between/full) raflar sınırı TANIMLAMAZ, izler — tıpkı izleyen arkalık gibi.
+    // Yoksa geri besleme: raf iç kutuya yayılır, kutu rafa göre büyür, modül şişer.
+    var main=m.verticals
+             .concat(m.horizontals.filter(function(h){ return shelfFit(h)==="free"; }))
+             .concat(m.doors)
              .concat(m.backs.filter(function(b){ return !isAutoBack(b); }));
     var it = main.length ? main : m.backs;
     if(!it.length) return null;
@@ -521,13 +553,19 @@
     return b;
   }
   function fitModule(m){
-    var b=contentBox(m); if(!b) return false;          // boş modül kendi gabarisini korur
-    var dx=-b.x0, dz=-b.z0;                            // kutunun sol-altı modülün (0,0)'ı
+    // Sınırı tanımlayan içerik yoksa modül kendi gabarisini korur — ama uyumlu raflar
+    // yine de oturmalı (yalnız raftan ibaret modül: contentBox boş döner).
+    var b=contentBox(m); if(!b){ syncShelves(m); return false; }
+    // Kaydırma TAM MM olmalı: m.x/m.w aşağıda yuvarlanıyor, parçalar yuvarlanmasaydı
+    // ikisi arasında yarım mm'lik kalıcı bir kayma birikirdi (tek sayı kalınlıkta
+    // itemBox yarım mm üretir). Modül kutusu ile içeriği aynı ızgarada kalsın.
+    var dx=Math.round(-b.x0), dz=Math.round(-b.z0);    // kutunun sol-altı modülün (0,0)'ı
     if(dx) allItems(m).forEach(function(o){ shiftItem(o,dx,0); });
     if(dz) allItems(m).forEach(function(o){ shiftItem(o,0,dz); });
     m.x=Math.round(m.x-dx); m.z=Math.round(m.z-dz);    // dünya konumu sabit kalsın
     m.w=Math.round(b.x1-b.x0);
     m.h=Math.round(b.z1-b.z0);
+    syncShelves(m);              // uyumlu raflar yeni dikey/kutu düzenine otursun
     syncAutoBacks(m);            // izleyen arkalıklar yeni iç kutuya otursun
     return true;
   }
@@ -1003,6 +1041,7 @@
         var th=moveTZ(m,o), hm=snapPart(mmz, S.thk/2, th.c, th.f, tol);
         o.z=clamp(hm.v, L.z0+S.thk/2, L.z1-S.thk/2); mark('z',hm,o.z);
       }else{
+        freeShelf(m,o);                        // ucu elle çekilen raf serbest kalır
         var h1=snap(mmx, xTargets(m), tol);
         if(drag.mode==='a') o.x0=clamp(h1.v,L.x0,o.x1-5); else o.x1=clamp(h1.v,o.x0+5,L.x1);
         mark('x',h1, drag.mode==='a'?o.x0:o.x1);
@@ -1074,7 +1113,10 @@
     if(!needFocus()) return;
     var m=focus, ib=modInner(m);
     var zs=m.horizontals.map(function(h){return h.z;}).sort(function(a,b){return a-b;});
-    var o={z:Math.round(midLargest([0].concat(zs).concat([m.h]))), x0:ib.xlo, x1:ib.xhi, d:newPartDepth()};
+    // Yeni raf "dikeyler arası" doğar: eklendiği gözü kendiliğinden doldurur ve
+    // modül değiştikçe hizada kalır. Serbest kalmak için karttaki kip düğmesi var.
+    var o={z:Math.round(midLargest([0].concat(zs).concat([m.h]))), x0:ib.xlo, x1:ib.xhi,
+           d:newPartDepth(), fit:"between"};
     m.horizontals.push(o); pick(o,false); onUp();
   });
   $("addBack").addEventListener("click", function(){
@@ -1165,7 +1207,11 @@
       cuts.sort(function(a,b){return a-b;}); cur=o.x0;
       cuts.concat([o.x1]).forEach(function(c){
         var last=(c===o.x1), b=last?c:c-t;
-        if(b-cur>MIN) out.push({z:o.z, x0:Math.round(cur), x1:Math.round(b), d:o.d});
+        // Bölünen parça kipi devralır ama "full" devredilemez: her parça iç kutuyu
+        // kaplamaya çalışsa hepsi üst üste binerdi. Bölünmüş raf tanımı gereği bir gözü
+        // doldurur → "between".
+        if(b-cur>MIN) out.push({z:o.z, x0:Math.round(cur), x1:Math.round(b), d:o.d,
+                                fit:(shelfFit(o)==="free" ? "free" : "between")});
         cur=last?c:c+t;
       });
       m.horizontals.splice.apply(m.horizontals, [m.horizontals.indexOf(o),1].concat(out));
@@ -1566,9 +1612,23 @@
     row.appendChild(idxSpan(m.horizontals.indexOf(o)+1));
     var L=limits(m);
     row.appendChild(numIn(o.z,"pos","z — modülün altından (mm)",function(v){ o.z=clamp(v,L.z0,L.z1); commit(o); }));
-    row.appendChild(numIn(o.x0,"e","sol uç x (mm)",function(v){ o.x0=clamp(v,L.x0,o.x1-5); commit(o); }));
-    row.appendChild(numIn(o.x1,"e","sağ uç x (mm)",function(v){ o.x1=clamp(v,o.x0+5,L.x1); commit(o); }));
+    // uca elle dokunmak rafı "serbest"e çevirir — yoksa girilen değeri syncShelves ezerdi
+    row.appendChild(numIn(o.x0,"e","sol uç x (mm)",function(v){ freeShelf(m,o); o.x0=clamp(v,L.x0,o.x1-5); commit(o); }));
+    row.appendChild(numIn(o.x1,"e","sağ uç x (mm)",function(v){ freeShelf(m,o); o.x1=clamp(v,o.x0+5,L.x1); commit(o); }));
     row.appendChild(numIn(o.d,"d","derinlik (mm)",function(v){ o.d=clamp(v,10,2000); commit(o); }));
+    // uyum kipi — üç durumlu, tıkladıkça döner
+    var FT={
+      between:{g:"&#8677;&#8676;", t:"Dikeyler arası: komşu iki dikeyin iç yüzüne oturur, modül değişince hizada kalır — tıkla: tam genişlik"},
+      full:   {g:"&#8596;",        t:"Tam genişlik: modülün iç kutusunu boydan boya kaplar — tıkla: serbest bırak"},
+      free:   {g:"&#9633;",        t:"Serbest: uçları elle, uyum uygulanmaz (modül sınırını tanımlar) — tıkla: dikeyler arasına otur"}
+    };
+    var fk=shelfFit(o), fb=document.createElement("button");
+    fb.className="tgl"+(fk!=="free"?" on":"");
+    fb.innerHTML=FT[fk].g; fb.title=FT[fk].t;
+    fb.addEventListener("click",function(){
+      o.fit=FITS[(FITS.indexOf(fk)+1)%FITS.length]; pick(o,false); onUp();
+    });
+    row.appendChild(fb);
     row.appendChild(actBtn("&#9986;","Kesiştiği dikeylerde böl",function(){
       var n=splitSep(m,o); clearSel(); onUp(); toast(n?n+" parçaya bölündü":"Kesişen dikey yok");
     }));
@@ -1739,7 +1799,7 @@
           carcass:!!m.carcass, locked:!!m.locked, hidden:!!m.hidden, thickness:S.thk,
           verticals:m.verticals.map(function(v){ return {x:v.x, z0:v.z0, z1:v.z1, depth:v.d, length:v.z1-v.z0}; }),
           horizontals:m.horizontals.map(function(h){ return {z:h.z, x0:h.x0, x1:h.x1, depth:h.d,
-            length:h.x1-h.x0, max_unsupported_span:shelfSpan(m,h)}; }),
+            length:h.x1-h.x0, max_unsupported_span:shelfSpan(m,h), fit:shelfFit(h)}; }),
           backs:m.backs.map(function(b){ return {x0:b.x0, x1:b.x1, z0:b.z0, z1:b.z1,
             width:b.x1-b.x0, height:b.z1-b.z0, autofit:isAutoBack(b)}; }),
           doors:m.doors.map(function(d){ return {x0:d.x0, x1:d.x1, z0:d.z0, z1:d.z1,
@@ -1871,7 +1931,9 @@
           name:r.name||("M"+(i+1)), carcass:!!r.carcass, locked:!!r.locked, hidden:!!r.hidden,
           x:+r.x||0, z:+r.z||0, w:+r.w||(ib.xhi-ib.xlo), h:+r.h||(ib.zhi-ib.zlo),
           verticals:(r.verticals||[]).map(function(v){ return {x:+v.x, z0:+v.z0, z1:+v.z1, d:(v.depth!=null?+v.depth:S.depth)}; }),
-          horizontals:(r.horizontals||[]).map(function(h){ return {z:+h.z, x0:+h.x0, x1:+h.x1, d:(h.depth!=null?+h.depth:S.depth)}; }),
+          // fit yoksa "free": alan eklenmeden önce kaydedilmiş tasarımlar açılınca oynamasın
+          horizontals:(r.horizontals||[]).map(function(h){ return {z:+h.z, x0:+h.x0, x1:+h.x1,
+            d:(h.depth!=null?+h.depth:S.depth), fit:(h.fit||"free")}; }),
           backs:(r.backs||[]).map(function(b){ return {x0:+b.x0, x1:+b.x1, z0:+b.z0, z1:+b.z1,
             auto:(b.autofit!==false)}; }),
           doors:(r.doors||[]).map(function(k){ return {x0:+k.x0, x1:+k.x1, z0:+k.z0, z1:+k.z1, hinge:k.hinge||'left'}; })
