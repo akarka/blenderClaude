@@ -66,22 +66,19 @@ def read_stock(coll=STOCK_COLL):
 
 
 def read_demand(layout=None):
-    """Layout JSON'undan ihtiyaç listesi → (layout, [{id,role,len,depth,thk,ref}])."""
+    """Layout JSON'undan ihtiyaç listesi → (layout, [{id,role,len,depth,thk,max_len,module,ref}]).
+
+    Gezinme `kit.demand_list`'te: sahneye kurma ile AYNI sıralama, kimlik ve derinlik
+    kurallarını kullanır. İkisi ayrışırsa kesim planı sessizce yanlış parçayı raporlar,
+    renk kodu da tutmaz (obje adı `<önek><kimlik>__<kaynak levha>` bu kimlikten türer).
+
+    v4 (modules[]): her modül gezilir, kimlik `M1_Vsep_1` gibi modül kapsamlıdır;
+    dikeyin uzatma üst sınırı MODÜLÜN yüksekliğidir (niş değil).
+    v1–v3: üst seviyedeki düz listeler, kimlik `Vsep_1` (eski davranış korunur).
+    Gövde panelleri (`case`), arkalık (`back`) ve kapak (`door`) da talebe girer —
+    hepsi levhadan çıkan gerçek parçalar."""
     L = kit.load_layout(layout)
-    D = float(L["params"]["depth"]); t = float(L["params"]["thickness"])
-    H = float(L["niche"]["H"])
-    items = []
-    for i, v in enumerate(sorted(L["verticals"], key=lambda a: a["x"]), 1):
-        z0, z1 = float(v["z0"]), float(v["z1"])
-        items.append({"id": "Vsep_%d" % i, "role": "vertical", "len": z1 - z0,
-                      "depth": float(v.get("depth", D)), "thk": t,
-                      "max_len": H - z0, "ref": v})
-    for i, h in enumerate(sorted(L["horizontals"], key=lambda a: a["z"]), 1):
-        x0, x1 = float(h["x0"]), float(h["x1"])
-        items.append({"id": "Shelf_%d" % i, "role": "horizontal", "len": x1 - x0,
-                      "depth": float(h.get("depth", D)), "thk": t,
-                      "max_len": x1 - x0, "ref": h})
-    return L, items
+    return L, kit.demand_list(L)
 
 
 # ================= kesim mantığı =================
@@ -118,7 +115,12 @@ def optimize(layout=None, stock=None, cfg=None):
     for it in sorted(demand, key=lambda a: -a["len"]):
         need, w, t = it["len"], it["depth"], it["thk"]
         growable = it["role"] in C["grow_roles"]
-        lo, hi = need * (1 - C["tol_hi"]), min(need * (1 + C["tol_hi"]), it["max_len"])
+        # Alt sınır boş değil: dikey `min_len`in altına inerse üstüne oturan raf
+        # boşta kalır. Üst sınır `max_len` (modül yüksekliği) — ikisi de kit'ten gelir.
+        lo = max(need * (1 - C["tol_hi"]), it.get("min_len", 0.0))
+        hi = min(need * (1 + C["tol_hi"]), it["max_len"])
+        if hi < lo:
+            lo = hi = need
         done = False
 
         # 1) TAM BOY: boş bir açık şerit tolerans bandına düşüyorsa ebatlama hiç yapılmaz
@@ -211,14 +213,28 @@ def optimize(layout=None, stock=None, cfg=None):
 
 
 def _apply(L, demand):
-    """Optimize edilmiş boyları layout'a işle → yeni (bağımsız) layout dict."""
+    """Optimize edilmiş dikey boylarını layout'a işle → yeni (bağımsız) layout dict.
+    Kimlikler `kit.demand_list` ile aynı kuralla üretilir; v4'te modül kapsamlıdır."""
     out = json.loads(json.dumps(L))
-    vs = sorted(out["verticals"], key=lambda a: a["x"])
-    for i, v in enumerate(vs, 1):
-        it = next((d for d in demand if d["id"] == "Vsep_%d" % i), None)
-        if it and "opt_len" in it:
-            v["z1"] = round(float(v["z0"]) + it["opt_len"], 1)
-            v["length"] = round(it["opt_len"], 1)
+    opt = {d["id"]: d["opt_len"] for d in demand if "opt_len" in d}
+    if not opt:
+        return out
+
+    def stretch(verticals, mid):
+        # kit.sort_parts aynı dict nesnelerini döndürür → mutasyon `out`a işler
+        for i, v in enumerate(kit.sort_parts(verticals, "verticals"), 1):
+            ln = opt.get("%sVsep_%d" % (mid, i))
+            if ln is None:
+                continue
+            v["z1"] = round(float(v["z0"]) + ln, 1)
+            v["length"] = round(ln, 1)
+
+    mods = out.get("modules") or []
+    if mods:
+        for idx, m in enumerate(mods, 1):
+            stretch(m.get("verticals", []), kit.module_id(m, idx) + "_")
+    else:
+        stretch(out.get("verticals", []), "")
     return out
 
 
@@ -240,54 +256,38 @@ def _srcmap(plan):
     return {a["part"]: a["from"] for a in plan["assign"]}
 
 
-def _oname(prefix, pid, srcmap):
-    """design_option obje adı: parça kimliği + kaynak levha (izlenebilirlik)."""
-    src = srcmap.get(pid)
-    return "%s_%s__%s" % (prefix, pid, src) if src else "%s_%s" % (prefix, pid)
-
-
-def _build(coll, L, matfn, off=(0.0, 0.0, 0.0), prefix="OPT", srcmap=None):
-    """Layout'u kit'in konvansiyonuyla kur (X=genişlik, Z=yükseklik, arka hizalı derinlik).
-    `matfn(parça_id)` o parçanın (kaynak levha rengiyle) materyalini döndürür."""
-    srcmap = srcmap or {}
-    D = float(L["params"]["depth"]); t = float(L["params"]["thickness"])
-    W = float(L["niche"]["W"]); H = float(L["niche"]["H"])
-    ox, oy, oz = off
-    if bool(L["params"].get("outer_frame", False)):
-        for pid, x0, x1 in (("Frame_L", 0.0, t), ("Frame_R", W - t, W)):
-            kit._box(coll, matfn(pid), _oname(prefix, pid, srcmap),
-                     ox + x0, ox + x1, oy, oy + D, oz, oz + H)
-    for i, v in enumerate(sorted(L["verticals"], key=lambda a: a["x"]), 1):
-        pid = "Vsep_%d" % i; dv = float(v.get("depth", D))
-        kit._box(coll, matfn(pid), _oname(prefix, pid, srcmap),
-                 ox + v["x"] - t / 2, ox + v["x"] + t / 2,
-                 oy + D - dv, oy + D, oz + v["z0"], oz + v["z1"])
-    for i, h in enumerate(sorted(L["horizontals"], key=lambda a: a["z"]), 1):
-        pid = "Shelf_%d" % i; dh = float(h.get("depth", D))
-        kit._box(coll, matfn(pid), _oname(prefix, pid, srcmap),
-                 ox + h["x0"], ox + h["x1"], oy + D - dh, oy + D,
-                 oz + h["z"] - t / 2, oz + h["z"] + t / 2)
-
-
 def build_option(plan, offset_mm=(0.0, 0.0, 0.0), clear=True, color=True,
-                  coll_name=OPTION_COLL, prefix="OPT"):
+                  coll_name=OPTION_COLL, prefix="OPT_"):
     """Planın `opt_layout`'unu `coll_name` koleksiyonunda kurar (varsayılan design_option).
-    Obje adı `<prefix>_<parça>__<kaynak levha>`; rengi kaynak levhanın rengi."""
+    Obje adı `<prefix><parça kimliği>__<kaynak levha>`; rengi kaynak levhanın rengi.
+
+    Geometri `kit.import_layout`'tan gelir — vaktiyle burada ikinci bir builder vardı
+    ve iki hat ıraksadıkça sessizce geride kalıyordu. Renk kodu ve izlenebilirlik eki
+    kit'in `deco` kancasıyla veriliyor, böylece design_option ile Designed_Cabinet
+    bir daha ayrışamaz (modül alt koleksiyonları da kendiliğinden gelir)."""
     srcmap = _srcmap(plan)
     pal = _palette(set(srcmap.values()))
     plain = kit._flat_mat("OptionPanel", OPTION_RGBA)
 
-    def matfn(pid):
+    def deco(pid, role):
         s = srcmap.get(pid)
-        if color and s:
-            return kit._flat_mat("SRC_" + s, pal[s])
-        return plain
+        if s is None:
+            return (plain, None)                 # bu parça plana girmemiş (ör. çerçeve)
+        mat = kit._flat_mat("SRC_" + s, pal[s]) if color else plain
+        return (mat, "__" + s)
 
     coll = kit._coll(coll_name, fresh=clear)
-    _build(coll, plan["opt_layout"], matfn, off=offset_mm, prefix=prefix, srcmap=srcmap)
+    kit.import_layout(data=plan["opt_layout"], clear=False, context=False, plan=False,
+                      dest_coll=coll_name, prefix=prefix, deco=deco)
+    ox, oy, oz = offset_mm
+    if ox or oy or oz:                           # orijinalin yanına kurup karşılaştırma
+        for o in coll.all_objects:
+            o.location.x += ox * kit.MM
+            o.location.y += oy * kit.MM
+            o.location.z += oz * kit.MM
     bpy.context.view_layer.update()
     kit._undo("build " + coll_name)
-    return {"collection": coll_name, "objects": len(coll.objects)}
+    return {"collection": coll_name, "objects": len(coll.all_objects)}
 
 
 def _stock_frames(coll=STOCK_COLL):
@@ -556,8 +556,11 @@ def report_md(plan, path=None, source_name=None, option_name=OPTION_COLL):
     md += ["", "## Kısıtlar", "",
            "- Derinlik (dolap eni) ve raf z-seviyeleri **değiştirilmedi**.",
            "- Yatay raf boyları ayraç aralıklarından gelir → sabit.",
-           "- Yalnız dikey ayraçlar tam boy stok için ±%d%% uzatıldı (niş yüksekliği aşılmadı)."
-           % int(plan["cfg"]["tol_hi"] * 100),
+           "- Gövde panelleri (`case`), arkalık ve kapak **esnemez**; boyları modül "
+           "geometrisinden gelir. Yalnız dikey ayraçlar tam boy stok için ±%d%% "
+           "esnetildi." % int(plan["cfg"]["tol_hi"] * 100),
+           "- Dikeyin üst sınırı **modülün yüksekliği** (modülün dışına taşmaz), alt "
+           "sınırı üstüne oturan en yüksek rafın yüzü (raf boşta kalmaz).",
            ("- Kalınlık **kısıt değil** (serbest ikame) — kullanılan gerçek kalınlık "
             "yukarıdaki tabloda. Sıkılaştırmak için `CFG[\"thk_tol_mm\"]=2.0`."
             if plan["cfg"]["thk_tol_mm"] > 100 else

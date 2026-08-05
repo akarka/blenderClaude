@@ -215,64 +215,122 @@ def _params(L):
         "door_mode": P.get("door_mode", "overlay"),
     }
 
-def _build_parts(coll, mat, pfx, items, kind, P, ox=0.0, oz=0.0, out=None):
-    """Bir parça listesini kur. ox/oz modül origin'i (lokal → dünya koordinatı)."""
+_KIND_TAG  = {"verticals": "Vsep", "horizontals": "Shelf", "backs": "Back", "doors": "Door"}
+_KIND_ROLE = {"verticals": "vertical", "horizontals": "horizontal",
+              "backs": "back", "doors": "door"}
+
+# Parçaların SIRASI kimliği belirler (Vsep_1, Vsep_2 …) — kesim planı bu kimlikle
+# eşleştiği için sıralama tek yerden gelmeli, yoksa talep ile sahne ayrışır.
+def sort_parts(items, kind):
+    if kind == "verticals":
+        return sorted(items, key=lambda a: a["x"])
+    if kind == "horizontals":
+        return sorted(items, key=lambda a: a["z"])
+    return list(items)
+
+
+def module_carcass(m, P):
+    """Modülün KENDİ gövde panelleri (yan/alt/üst) — modül yereli koordinatta.
+    Hem sahneye kurma hem kesim talebi buradan türer; bunlar da levhadan çıkan
+    gerçek parçalar olduğu için tek kaynaktan gelmeleri şart."""
+    if not m.get("carcass"):
+        return []
+    t = P["t"]; bp = P["back_plane"]
+    mw = float(m["w"]); mh = float(m["h"])
+    ds = [float(o.get("depth", bp)) for o in (m.get("verticals", []) + m.get("horizontals", []))]
+    cd = max(ds) if ds else bp                     # gövde en derin üyeyi kapsasın
+    out = []
+    for tag, x0, x1, z0, z1 in (("Case_L", 0, t, 0, mh), ("Case_R", mw-t, mw, 0, mh),
+                                ("Case_B", t, mw-t, 0, t), ("Case_T", t, mw-t, mh-t, mh)):
+        if x1 <= x0 or z1 <= z0:
+            continue
+        vert = tag in ("Case_L", "Case_R")
+        out.append({"tag": tag, "x0": x0, "x1": x1, "z0": z0, "z1": z1,
+                    "depth": cd, "vertical": vert,
+                    "len": (z1 - z0) if vert else (x1 - x0)})
+    return out
+
+
+def _deco_apply(deco, pid, role, mat, name):
+    """İsteğe bağlı süsleme kancası: `deco(pid, role) -> (materyal, ad_eki)`.
+    cut_optimizer renk kodunu ve `__<kaynak levha>` izlenebilirlik ekini buradan verir;
+    böylece geometri tek builder'dan çıkar, adlandırma ayrışamaz."""
+    if deco is None:
+        return mat, name
+    r = deco(pid, role)
+    if not r:
+        return mat, name
+    return (r[0] or mat), (name + r[1] if r[1] else name)
+
+
+def _build_parts(coll, mat, pfx, items, kind, P, ox=0.0, oz=0.0, out=None, mid="", deco=None):
+    """Bir parça listesini kur. ox/oz modül origin'i (lokal → dünya koordinatı).
+
+    Adlandırma tek kaynaktan: parça kimliği `mid + <Tag>_<i>` (modül kapsamlı, dış
+    önekten bağımsız), sahne adı `pfx + kimlik`. Kesim planı bu kimliği kullanır."""
     t = P["t"]; bp = P["back_plane"]; D = P["D"]
     out = out if out is not None else []
+    role = _KIND_ROLE[kind]
+
+    def emit(i, x0, x1, y0, y1, z0, z1, length, ref, depth):
+        pid = "%s%s_%d" % (mid, _KIND_TAG[kind], i)
+        m2, nm = _deco_apply(deco, pid, role, mat, pfx + pid)
+        _box(coll, m2, nm, x0, x1, y0, y1, z0, z1)
+        out.append({"id": pid, "name": nm, "role": role, "len": length,
+                    "depth": depth, "ref": ref})
+
     if kind == "verticals":
-        for i, v in enumerate(sorted(items, key=lambda a: a["x"]), 1):
-            dv = float(v.get("depth", bp)); n = "%sVsep_%d" % (pfx, i)
-            _box(coll, mat, n, ox+v["x"]-t/2, ox+v["x"]+t/2, bp-dv, bp, oz+v["z0"], oz+v["z1"])
-            out.append((n, float(v["z1"])-float(v["z0"])))
+        for i, v in enumerate(sort_parts(items, kind), 1):
+            dv = float(v.get("depth", bp))
+            emit(i, ox+v["x"]-t/2, ox+v["x"]+t/2, bp-dv, bp, oz+v["z0"], oz+v["z1"],
+                 float(v["z1"])-float(v["z0"]), v, dv)
     elif kind == "horizontals":
-        for i, h in enumerate(sorted(items, key=lambda a: a["z"]), 1):
-            dh = float(h.get("depth", bp)); n = "%sShelf_%d" % (pfx, i)
-            _box(coll, mat, n, ox+h["x0"], ox+h["x1"], bp-dh, bp, oz+h["z"]-t/2, oz+h["z"]+t/2)
-            out.append((n, float(h["x1"])-float(h["x0"])))
+        for i, h in enumerate(sort_parts(items, kind), 1):
+            dh = float(h.get("depth", bp))
+            emit(i, ox+h["x0"], ox+h["x1"], bp-dh, bp, oz+h["z"]-t/2, oz+h["z"]+t/2,
+                 float(h["x1"])-float(h["x0"]), h, dh)
     elif kind == "backs":
         for i, b in enumerate(items, 1):                # arkalık duvara dayanır: back_plane .. D
-            n = "%sBack_%d" % (pfx, i)
-            _box(coll, mat, n, ox+b["x0"], ox+b["x1"], bp, max(D, bp+P["back_t"]),
-                 oz+b["z0"], oz+b["z1"])
-            out.append((n, float(b["x1"])-float(b["x0"])))
+            emit(i, ox+b["x0"], ox+b["x1"], bp, max(D, bp+P["back_t"]),
+                 oz+b["z0"], oz+b["z1"], float(b["x1"])-float(b["x0"]), b, P["back_t"])
     elif kind == "doors":
         dt = P["door_t"]
         y0, y1 = (0.0, dt) if P["door_mode"] == "inset" else (-dt, 0.0)
         for i, d in enumerate(items, 1):                # tam örtü öne taşar, gömme niş içine girer
-            n = "%sDoor_%d" % (pfx, i)
-            _box(coll, mat, n, ox+d["x0"], ox+d["x1"], y0, y1, oz+d["z0"], oz+d["z1"])
-            out.append((n, float(d["x1"])-float(d["x0"])))
+            emit(i, ox+d["x0"], ox+d["x1"], y0, y1, oz+d["z0"], oz+d["z1"],
+                 float(d["x1"])-float(d["x0"]), d, dt)
     return out
 
-def _build_module(parent, m, P, prefix, idx):
+def module_id(m, idx):
+    """Modülün kimliği — koleksiyon adı ve parça kimliklerinin öneki."""
+    return str(m.get("name") or "M%d" % idx)
+
+
+def _build_module(parent, m, P, prefix, idx, deco=None):
     """Bir modülü KENDİ alt koleksiyonunda kurar. Üye koordinatları modüle görelidir;
     origin (x,z) burada dünya koordinatına çevrilir."""
-    name = str(m.get("name") or "M%d" % idx)
+    name = module_id(m, idx)
     cname = prefix + name
     coll = _coll(cname, fresh=True, parent=parent)
-    pfx = cname + "_"
+    mid = name + "_"
     ox, oz = float(m.get("x", 0.0)), float(m.get("z", 0.0))
-    mw, mh = float(m["w"]), float(m["h"])
-    t = P["t"]; bp = P["back_plane"]
+    bp = P["back_plane"]
     panels = []
-    if m.get("carcass"):
-        # gövde derinliği en derin üyeyi kapsasın
-        ds = [float(o.get("depth", bp)) for o in (m.get("verticals", []) + m.get("horizontals", []))]
-        cd = max(ds) if ds else bp
-        cm = _flat_mat("Case_Panel", CASE_RGBA)
-        for n, x0, x1, z0, z1 in (("Case_L", 0, t, 0, mh), ("Case_R", mw-t, mw, 0, mh),
-                                  ("Case_B", t, mw-t, 0, t), ("Case_T", t, mw-t, mh-t, mh)):
-            if x1 <= x0 or z1 <= z0:
-                continue
-            _box(coll, cm, pfx+n, ox+x0, ox+x1, bp-cd, bp, oz+z0, oz+z1)
-            panels.append((pfx+n, max(x1-x0, z1-z0)))
-    _build_parts(coll, _wood(), pfx, m.get("verticals", []), "verticals", P, ox, oz, panels)
-    _build_parts(coll, _wood(), pfx, m.get("horizontals", []), "horizontals", P, ox, oz, panels)
-    _build_parts(coll, _flat_mat("Back_Panel", BACK_RGBA), pfx, m.get("backs", []), "backs", P, ox, oz, panels)
-    _build_parts(coll, _flat_mat("Door_Panel", DOOR_RGBA), pfx, m.get("doors", []), "doors", P, ox, oz, panels)
+    cm = _flat_mat("Case_Panel", CASE_RGBA)
+    for c in module_carcass(m, P):                 # gövde panelleri de kesilen parçalar
+        pid = mid + c["tag"]
+        m2, nm = _deco_apply(deco, pid, "case", cm, prefix + pid)
+        _box(coll, m2, nm, ox+c["x0"], ox+c["x1"], bp-c["depth"], bp, oz+c["z0"], oz+c["z1"])
+        panels.append({"id": pid, "name": nm, "role": "case", "len": c["len"],
+                       "depth": c["depth"], "ref": c})
+    _build_parts(coll, _wood(), prefix, m.get("verticals", []), "verticals", P, ox, oz, panels, mid, deco)
+    _build_parts(coll, _wood(), prefix, m.get("horizontals", []), "horizontals", P, ox, oz, panels, mid, deco)
+    _build_parts(coll, _flat_mat("Back_Panel", BACK_RGBA), prefix, m.get("backs", []), "backs", P, ox, oz, panels, mid, deco)
+    _build_parts(coll, _flat_mat("Door_Panel", DOOR_RGBA), prefix, m.get("doors", []), "doors", P, ox, oz, panels, mid, deco)
     return {"collection": cname, "objects": len(coll.objects), "panels": len(panels)}
 
-def import_layout(path=None, clear=True, context=True, plan=True, data=None, dest_coll=None, prefix=""):
+def import_layout(path=None, clear=True, context=True, plan=True, data=None, dest_coll=None,
+                  prefix="", deco=None):
     """JSON'dan dik dolabı kurar.
     v4: `modules[]` varsa her modül KENDİ alt koleksiyonuna kurulur (üye koordinatları
     modüle göreli, origin burada dünyaya çevrilir) — gövde, arkalık ve kapak dahil.
@@ -298,26 +356,90 @@ def import_layout(path=None, clear=True, context=True, plan=True, data=None, des
         ix0, ix1 = ft, W - ft
         for n, x0, x1, z0, z1 in (("Frame_L", 0, ft, 0, H), ("Frame_R", W-ft, W, 0, H),
                                   ("Frame_B", ix0, ix1, 0, ft), ("Frame_T", ix0, ix1, H-ft, H)):
-            _box(coll, mat, prefix+n, x0, x1, P["back_plane"]-P["D"], P["back_plane"], z0, z1)
-            panels.append((prefix+n, max(x1-x0, z1-z0)))
+            m2, nm = _deco_apply(deco, n, "frame", mat, prefix+n)
+            _box(coll, m2, nm, x0, x1, P["back_plane"]-P["D"], P["back_plane"], z0, z1)
+            panels.append({"id": n, "name": nm, "role": "frame",
+                           "len": max(x1-x0, z1-z0), "depth": P["D"], "ref": None})
     mods = L.get("modules") or []
     built = []
     if mods:
         for i, m in enumerate(mods, 1):
             # `hidden` yalnız tasarım aracının çizimini ilgilendirir; geometri burada
             # yine kurulur — görünürlük Blender'ın kendi koleksiyon ayarlarıyla yönetilir.
-            built.append(_build_module(coll, m, P, prefix, i))
+            built.append(_build_module(coll, m, P, prefix, i, deco))
     else:                                # v1–v3: düz listeler, dünya koordinatında
         for k in ("verticals", "horizontals", "backs", "doors"):
             _build_parts(coll, mat if k in ("verticals", "horizontals") else
                          _flat_mat("Back_Panel" if k == "backs" else "Door_Panel",
                                    BACK_RGBA if k == "backs" else DOOR_RGBA),
-                         prefix, L.get(k, []), k, P, out=panels)
+                         prefix, L.get(k, []), k, P, out=panels, deco=deco)
     bpy.context.view_layer.update(); _undo("import_layout")
     return {"source": os.path.basename(path or DEFAULT_JSON), "version": L.get("version"),
             "outer_frame": P["outer"], "back_plane": P["back_plane"],
             "modules": built, "panel_count": len(panels) + sum(b["panels"] for b in built),
             "objects": len(coll.all_objects)}
+
+
+# ---- kesim planı için talep listesi -------------------------------------------------
+# Sahneye kurma ile aynı sıralama/kimlik/derinlik kurallarını kullanır; ikisi
+# ayrışırsa kesim planı sessizce yanlış parçayı raporlar.
+def demand_list(L):
+    """Layout → [{id, role, len, depth, thk, max_len, module, ref}] (mm).
+    v4'te modülleri gezer (koordinat modüle göreli → `len` zaten yerel ölçü),
+    v1–v3'te üst seviyedeki düz listeleri okur."""
+    P = _params(L)
+    t = P["t"]
+    out = []
+
+    def add(pid, role, length, depth, max_len, ref, mod=None, thk=None, min_len=0.0):
+        out.append({"id": pid, "role": role, "len": float(length), "depth": float(depth),
+                    "thk": float(thk if thk is not None else t), "max_len": float(max_len),
+                    "min_len": float(min_len), "module": mod, "ref": ref})
+
+    def vert_min(container, v):
+        """Dikey KISALIRSA üstüne oturan raf boşta kalır. Alt sınır: o dikeyi kesen
+        en yüksek rafın üst yüzü. (max_len ile birlikte iki yönlü sınır.)"""
+        vx = float(v["x"]); z0 = float(v["z0"]); z1 = float(v["z1"]); top = 0.0
+        for h in container.get("horizontals", []):
+            if float(h["x0"]) <= vx + t/2 + 0.5 and float(h["x1"]) >= vx - t/2 - 0.5:
+                z = float(h["z"]) + t/2
+                if z0 - 0.5 <= z <= z1 + 0.5 and z > top:
+                    top = z
+        return max(0.0, top - z0)
+
+    def scan(items, kind, mid, mh, mw, mod, container):
+        role = _KIND_ROLE[kind]
+        for i, o in enumerate(sort_parts(items, kind), 1):
+            pid = "%s%s_%d" % (mid, _KIND_TAG[kind], i)
+            if kind == "verticals":
+                ln = float(o["z1"]) - float(o["z0"])
+                # üst sınır MODÜLÜN yüksekliği (niş değil): dikey modülün dışına taşmasın
+                add(pid, role, ln, float(o.get("depth", P["back_plane"])),
+                    mh - float(o["z0"]), o, mod, min_len=vert_min(container, o))
+            elif kind == "horizontals":
+                ln = float(o["x1"]) - float(o["x0"])
+                add(pid, role, ln, float(o.get("depth", P["back_plane"])), ln, o, mod)
+            else:                                  # backs / doors — esnemez, boyu sabit
+                ln = float(o["x1"]) - float(o["x0"])
+                hgt = float(o["z1"]) - float(o["z0"])
+                add(pid, role, max(ln, hgt), min(ln, hgt), max(ln, hgt), o, mod,
+                    thk=P["back_t"] if kind == "backs" else P["door_t"])
+
+    mods = L.get("modules") or []
+    if mods:
+        for idx, m in enumerate(mods, 1):
+            name = module_id(m, idx); mid = name + "_"
+            mw, mh = float(m["w"]), float(m["h"])
+            for c in module_carcass(m, P):         # gövde panelleri de kesilir
+                add(mid + c["tag"], "case", c["len"], c["depth"],
+                    mh if c["vertical"] else mw, c, name)
+            for k in ("verticals", "horizontals", "backs", "doors"):
+                scan(m.get(k, []), k, mid, mh, mw, name, m)
+    else:
+        H, W = P["H"], P["W"]
+        for k in ("verticals", "horizontals", "backs", "doors"):
+            scan(L.get(k, []), k, "", H, W, None, L)
+    return out
 
 def flatten(gap=60.0, y0=-700.0, sort=True, clear=True):
     """Dik dolabın panellerini yere yatık, yan yana kopyalar (Cut_Layout_Flat).
