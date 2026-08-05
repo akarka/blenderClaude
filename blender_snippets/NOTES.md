@@ -2,16 +2,28 @@
 
 ## Açık
 
-### `object.*` yerleşik örnekleri dolap parçalarında kullanılmamalı
-
-`Sıralı Yeniden Adlandır` parça adlarını değiştirir. `AGENTS.md`: parça kimliğini
-yalnız `kit` üretir — yeniden adlandırma kesim planının renk kodunu ve
-izlenebilirliğini koparır. Kilit (`LOCK_BUILT`) viewport seçimini engelliyor ama
-Outliner'dan seçim hâlâ mümkün. Şimdilik yalnız uyarı; kod değişikliği yok.
+Yok.
 
 ---
 
 ## Kapatıldı
+
+### `object.*` yerleşik örnekleri dolap parçalarını bozabilir mi ✔ (hayır)
+
+Endişe: `Sıralı Yeniden Adlandır` parça adlarını değiştirir; `AGENTS.md`'ye göre
+parça kimliğini yalnız `kit` üretir, yeniden adlandırma kesim planının renk kodunu
+ve izlenebilirliğini koparır.
+
+Ölçüldü — endişe fazla güçlü yazılmıştı. Snippet `ctx.selected_objects` üzerinde
+çalışıyor ve kilitli obje **seçilemiyor**: `select_set(True)` istisna atmıyor ama
+sessizce etkisiz kalıyor, obje `selected_objects` listesine girmiyor. Outliner
+tıklaması da bu yola çıktığı için oradan da seçilemez.
+
+Kalan gerçek risk yalnız `kit.unlock()` sonrasıdır. Ayrıca kilitli obje **aktif**
+yapılabiliyor (`view_layer.objects.active` kabul ediyor) — yani Edit Mode deliği
+duruyor; bu zaten `SYSTEM.md`'de kilidin sınırı olarak yazılı.
+
+Kod değişikliği gerekmedi.
 
 ### `live_layout.json` "Plan dosyası" alanından seçilince boş dolap kuruyordu ✔
 
