@@ -273,6 +273,7 @@
   .row .tgl:hover{background:color-mix(in srgb,var(--mod) 14%, transparent); opacity:.75}
   .row .tgl.on{filter:none; opacity:1}
   .mod.locked{border-style:dotted}
+  .mod.clash{border-color:var(--warn); background:color-mix(in srgb, var(--warn) 12%, transparent)}
   .row .act:hover{color:var(--mod); background:color-mix(in srgb,var(--mod) 14%, transparent)}
   .empty{color:var(--muted); font-size:12px; font-style:italic; padding:2px}
 
@@ -470,13 +471,28 @@
   // kutusu sonradan (fitModule) ona göre tanımlanır. Modülün lokal uzayına çevrilmiş niş.
   function limits(m){ return { x0:-m.x, x1:S.W-m.x, z0:-m.z, z1:S.H-m.z }; }
   function modWorld(m){ return {x0:m.x, x1:m.x+m.w, z0:m.z, z1:m.z+m.h}; }
+  // Modül kutuları üst üste biniyor mu? Kenarların DEĞMESİ çakışma değildir —
+  // yan yana dizilen modüller tam bitişik durur.
+  function modHits(self, x, z){
+    var e=0.5;
+    return S.modules.some(function(o){
+      if(o===self || o.hidden) return false;
+      return x < o.x+o.w-e && x+self.w > o.x+e && z < o.z+o.h-e && z+self.h > o.z+e;
+    });
+  }
+  function modClash(m){ return !m.hidden && modHits(m, m.x, m.z); }
 
-  // Modülü içeriğinin sınır kutusuna göre ebatlar (her düzenlemeden sonra çalışır).
-  // Lokal koordinatta bu yalnız w/h değil origin'i de ilgilendirir: kutunun sol-altı modülün
-  // (0,0)'ı olmalı → içerik rebase edilir, origin dünyada aynı yeri gösterecek kadar kaydırılır.
-  // Gövdeli modülde kutu içeriği SARAR, o yüzden her yandan thk pay bırakılır.
+  // Modülün ölçüsü DIŞTAN DIŞA: kutu, parçaların en dış sınırıdır. Gövde bu kutunun
+  // İÇİNE oturur (dışarı taşmaz), böylece gövdeyi açıp kapamak dış ölçüyü değiştirmez
+  // ve modül bir grid karesine oturtulduğunda ölçüsü sabit kalır.
+  //
+  // Zarfı yalnız ayraçlar ve kapaklar belirler; arkalık kutuyu izler (aşağıdaki
+  // adaptBacks). Arkalık hem kutuyu belirleyip hem onu izleseydi salınıma girerdi —
+  // bu yüzden ancak modülde başka parça yokken zarfa katılır.
   function contentBox(m){
-    var it=allItems(m); if(!it.length) return null;
+    var main=m.verticals.concat(m.horizontals).concat(m.doors);
+    var it = main.length ? main : m.backs;
+    if(!it.length) return null;
     var b={x0:1e9, x1:-1e9, z0:1e9, z1:-1e9};
     it.forEach(function(o){
       var q=itemBox(o);
@@ -487,17 +503,36 @@
   }
   function fitModule(m){
     var b=contentBox(m); if(!b) return false;          // boş modül kendi gabarisini korur
-    var pad=m.carcass?S.thk:0;
-    var dx=pad-b.x0, dz=pad-b.z0;
+    var dx=-b.x0, dz=-b.z0;                            // kutunun sol-altı modülün (0,0)'ı
     if(dx) allItems(m).forEach(function(o){ shiftItem(o,dx,0); });
     if(dz) allItems(m).forEach(function(o){ shiftItem(o,0,dz); });
     m.x=Math.round(m.x-dx); m.z=Math.round(m.z-dz);    // dünya konumu sabit kalsın
-    m.w=Math.round(b.x1-b.x0+2*pad);
-    m.h=Math.round(b.z1-b.z0+2*pad);
+    m.w=Math.round(b.x1-b.x0);
+    m.h=Math.round(b.z1-b.z0);
     return true;
   }
   // Modül sınırı DAİMA içerikten türer: geometri özgürce büyür, kutu sonradan tanımlanır.
   function fitAll(){ S.modules.forEach(fitModule); }
+
+  // Gövde açılıp kapandığında iç sınır thk kadar kayar. Eski iç sınıra DAYALI arkalık
+  // kenarları yeni iç sınıra taşınır: gövde kapalıyken arkalık modül sınırına kadar
+  // büyür, açıkken yan panellerin arasına çekilir. Kısmi (kenara dayanmayan) arkalıklar
+  // kullanıcının bıraktığı yerde kalır.
+  function adaptBacks(m, oldInner){
+    var ni=modInner(m), e=0.6;
+    m.backs.forEach(function(b){
+      if(Math.abs(b.x0-oldInner.xlo)<e) b.x0=Math.round(ni.xlo);
+      if(Math.abs(b.x1-oldInner.xhi)<e) b.x1=Math.round(ni.xhi);
+      if(Math.abs(b.z0-oldInner.zlo)<e) b.z0=Math.round(ni.zlo);
+      if(Math.abs(b.z1-oldInner.zhi)<e) b.z1=Math.round(ni.zhi);
+    });
+  }
+  function setCarcass(m, on){
+    var oi=modInner(m);
+    m.carcass=!!on;
+    adaptBacks(m, oi);
+    pick(m,false); onUp();
+  }
 
   // ---- derinlik bütçesi ----
   // Arkalık varsa gövdenin arka hizası D'den D-backT'ye çekilir, yoksa arkalık duvara girer.
@@ -747,7 +782,7 @@
     function drawModule(m){
       var foc=(m===focus), dim=(focus && !foc);
       var d=document.createElement("div");
-      d.className="mod"+(isSel(m)?" sel":"")+(foc?" focus":"")+(dim?" lk":"")+(m.locked?" locked":"");
+      d.className="mod"+(isSel(m)?" sel":"")+(foc?" focus":"")+(dim?" lk":"")+(modClash(m)?" clash":"")+(m.locked?" locked":"");
       place(d,m,{x0:0,x1:m.w,z0:0,z1:m.h});
       stage.appendChild(d);
       if(dim) return;
@@ -970,8 +1005,14 @@
     }else if(drag.axis==='m'){                 // modül taşıma — dünya koordinatında
       var mx=snapSpan(mmx-drag.dx, o.w, worldTX(o), tol);
       var mz=snapSpan(mmz-drag.dz, o.h, worldTZ(o), tol);
-      o.x=clamp(mx.v, 0, S.W-o.w); if(mx.hit!==null && o.x===mx.v) addSnap('x',mx.hit,null);
-      o.z=clamp(mz.v, 0, S.H-o.h); if(mz.hit!==null && o.z===mz.v) addSnap('z',mz.hit,null);
+      var nx=clamp(mx.v, 0, S.W-o.w), nz=clamp(mz.v, 0, S.H-o.h);
+      // Eksen ayrık çözüm: çakışan bileşen reddedilir, diğeri uygulanır — böylece
+      // modül komşusuna dayanınca durur ama onun boyunca kaymayı sürdürebilir.
+      var fx = modHits(o, nx, o.z) ? o.x : nx;
+      var fz = modHits(o, fx, nz) ? o.z : nz;
+      o.x=fx; o.z=fz;
+      if(mx.hit!==null && o.x===mx.v) addSnap('x',mx.hit,null);
+      if(mz.hit!==null && o.z===mz.v) addSnap('z',mz.hit,null);
     }else{                                     // 'r' — arkalık/kapak
       if(drag.mode==='move'){
         var w=o.x1-o.x0, hh=o.z1-o.z0;
@@ -1185,6 +1226,19 @@
   }
   var clip=null;                                   // {kind:'module'|'part', data, arr}
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  // Yapıştırılan modüle boş bir yer bul: önce sağa doğru komşuların kenarlarını dene,
+  // sonra tarama yap. Hiç yer yoksa olduğu yerde bırakılır (çakışma uyarısı devreye girer).
+  function placeFree(m){
+    var cand=[];
+    S.modules.forEach(function(o){ if(o!==m && !o.hidden) cand.push([o.x+o.w, o.z], [o.x, o.z+o.h]); });
+    cand.push([m.x+40, m.z+40]);
+    for(var x=0; x<=S.W-m.w; x+=20) for(var z=0; z<=S.H-m.h; z+=20) cand.push([x,z]);
+    for(var i=0;i<cand.length;i++){
+      var x2=Math.round(clamp(cand[i][0], 0, S.W-m.w)), z2=Math.round(clamp(cand[i][1], 0, S.H-m.h));
+      if(!modHits(m, x2, z2)){ m.x=x2; m.z=z2; return true; }
+    }
+    return false;
+  }
 
   function copySel(){
     if(!sel){ toast("Önce bir şey seç"); return; }
@@ -1201,7 +1255,7 @@
     if(clip.kind==='module'){
       var m=clone(clip.data);
       m.name=uniqueName((clip.data.name||"M")+"-kopya");
-      m.x=Math.round(clamp(m.x+40, 0, S.W)); m.z=Math.round(clamp(m.z+40, 0, S.H));
+      placeFree(m);                            // komşuların üstüne düşmesin
       m.locked=false; m.hidden=false;
       S.modules.push(m); pick(m,false); onUp();
       toast("Yapıştırıldı: "+m.name);
@@ -1300,7 +1354,7 @@
       items.push({label:"Seçilenleri modüle ayır", disabled:!msel.length, fn:function(){ $("addMod").click(); }});
       items.push("-");
       items.push({label:focus.carcass?"Gövdeyi kaldır":"Kendi gövdesini ekle", fn:function(){
-        focus.carcass=!focus.carcass; onUp(); }});
+        setCarcass(focus, !focus.carcass); }});
       items.push({label:"Modülden çık", key:"Esc", fn:exitModule});
       ctxOpen(ev.clientX, ev.clientY, items); return;
     }
@@ -1314,7 +1368,7 @@
       items.push({label:"Çoğalt", key:"Ctrl+D", fn:duplicateSel});
       items.push("-");
       items.push({label:m.carcass?"Gövdeyi kaldır":"Kendi gövdesini ekle", fn:function(){
-        m.carcass=!m.carcass; pick(m,false); onUp(); }});
+        setCarcass(m, !m.carcass); }});
       items.push({label:m.locked?"Kilidi aç":"Kilitle", fn:function(){
         m.locked=!m.locked; if(m.locked&&focus===m) focus=null; clearSel(); render(); }});
       items.push({label:m.hidden?"Göster":"Çizimde gizle", fn:function(){
@@ -1390,7 +1444,7 @@
         var lb=document.createElement("label"); lb.className="chk";
         lb.title="Modülü saran yan/alt/üst paneller — ebadı her yandan panel kalınlığı kadar büyütür";
         var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!m.carcass;
-        cb.addEventListener("change", function(){ m.carcass=cb.checked; pick(m,false); onUp(); });
+        cb.addEventListener("change", function(){ setCarcass(m, cb.checked); });
         lb.appendChild(cb); lb.appendChild(document.createTextNode("Kendi gövdesi"));
         opt.appendChild(lb);
         var hint=document.createElement("span"); hint.className="hint";
@@ -1617,7 +1671,8 @@
         var a=modWorld(S.modules[i]), b=modWorld(S.modules[j]);
         if(a.x0<b.x1-0.5 && a.x1>b.x0+0.5 && a.z0<b.z1-0.5 && a.z1>b.z0+0.5) ov++;
       }
-      if(ov) html+='<div class="note"><b>'+ov+' modül çifti üst üste biniyor.</b></div>';
+      if(ov) html+='<div class="note"><b>'+ov+' modül çifti üst üste biniyor</b> — taşırken '
+                 + 'engelleniyor, bu ancak içine parça eklenip modül büyüyünce oluşur.</div>';
     }else{
       html+='<div class="note">Henüz modül yok — <b>Modül ekle</b> ile başla.</div>';
     }
